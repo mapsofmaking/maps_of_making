@@ -99,7 +99,7 @@ def scenario_b_confirmed() -> tuple[dict, dict | None]:
     INJECT  simulatedAge=0 (human label); state.open = "opted-out" (non-boolean → opt-out)
     STATE   (healthy, confirmed, opted-out)
     EXPECT MARKER  confirmed (no open/close pill — opted-out disables Axis C display)
-    EXPECT CARD    "Confirmed" status; no open/closed pill
+    EXPECT CARD    "Claimed" status; no open/closed pill
     """
     payload = _baseline()
     payload["ext_canary"]["simulatedAge"] = 0
@@ -172,7 +172,7 @@ def scenario_c_openclose_shut() -> tuple[dict, dict | None]:
     INJECT  state.open = false
     STATE   (healthy, confirmed, False)
     EXPECT MARKER  confirmed  (not open, lifecycle is confirmed)
-    EXPECT CARD    no open pill; "Confirmed" status
+    EXPECT CARD    no open pill; "Claimed" status
     Note: "shut" spelling guards against find-and-replace collision with lifecycle "closed".
     """
     payload = _baseline()
