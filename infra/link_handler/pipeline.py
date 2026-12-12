@@ -8,9 +8,13 @@ Stages per space:
   1. fetch_snapshot           — HTTP GET, mint observed_at once, persist to snapshot_store
   2. write_updated_at         — only when content_changed (Axis B)
   3. write_payload_fields     — only when content_changed: re-extract address/contact/etc.
-  4. write_open_now           — Axis C, refreshed every fetch (volatile, not diff-gated)
+  4. write_open_now           — Axis C, checked every fetch, written only when it differs
 
-All Oxigraph writes are idempotent (DELETE WHERE + INSERT DATA).
+All Oxigraph writes are idempotent (DELETE WHERE + INSERT DATA). They are also
+rare on purpose: every update grows the store's write-ahead log and memtables,
+and a write per space per tick (~1,400 an hour) took Oxigraph from ~10 MB of
+data to 2.1 GB on disk and its whole 1 GiB of RAM (2026-12-12). Read first,
+write only what changed.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Optional
@@ -181,7 +186,18 @@ async def write_open_now(
     open_now=None → operator opted out (state field absent/malformed) → DELETE only,
     leaving the subject without mom:openNow. The browser's computeAxisC then falls
     through to confirmed/B/A logic.
+
+    The store is read first: when it already says the same, nothing is written
+    (see the module docstring). Returns True when an update was sent.
     """
+    try:
+        if _same_open_state(await _open_state_in_store(oxigraph_endpoint, graph_uri, subject),
+                            open_now, last_open_change):
+            logger.debug("[axis-c] %s unchanged, not written", subject)
+            return False
+    except (httpx.HTTPError, KeyError, ValueError) as e:
+        logger.warning("[axis-c] %s could not read the current state (%s), writing", subject, e)
+
     delete_block = f"""DELETE WHERE {{
   GRAPH <{graph_uri}> {{
     <{subject}> mom:openNow ?v .
@@ -211,6 +227,40 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 {delete_block}{insert_block}"""
     await _sparql_update(oxigraph_endpoint, sparql)
     logger.info("[axis-c] %s mom:openNow=%s lastOpenChange=%s", subject, open_now, last_open_change)
+    return True
+
+
+async def _open_state_in_store(oxigraph_endpoint: str, graph_uri: str, subject: str) -> list[tuple[str, str]]:
+    """(predicate, value) of every mom:openNow and mom:lastOpenChange the subject has now."""
+    sparql = f"""PREFIX mom: <{MOM_NS}>
+SELECT ?p ?o WHERE {{ GRAPH <{graph_uri}> {{ <{subject}> ?p ?o . FILTER (?p IN (mom:openNow, mom:lastOpenChange)) }} }}"""
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.post(
+            f"{oxigraph_endpoint}/query",
+            content=sparql,
+            headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"},
+        )
+        resp.raise_for_status()
+    return [(b["p"]["value"], b["o"]["value"]) for b in resp.json()["results"]["bindings"]]
+
+
+def _as_datetime(value: str) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _same_open_state(rows: list[tuple[str, str]], open_now: Optional[bool], last_open_change: Optional[str]) -> bool:
+    """Would write_open_now leave the store as it is? Values compared, not spellings:
+    Oxigraph may hand back 2026-12-12T11:33:11Z for 2026-12-12T11:33:11+00:00."""
+    have_open = [v.strip().lower() in ("true", "1") for p, v in rows if p == f"{MOM_NS}openNow"]
+    have_change = [_as_datetime(v) for p, v in rows if p == f"{MOM_NS}lastOpenChange"]
+    want_open = [] if open_now is None else [open_now]
+    want_change = [] if open_now is None or not last_open_change else [_as_datetime(last_open_change)]
+    if None in want_change:
+        return False
+    return have_open == want_open and have_change == want_change
 
 
 def _to_iso_datetime(ts: Optional[str]) -> Optional[str]:
@@ -506,11 +556,15 @@ async def run_space_pipeline(
         # gated on content_changed=True. An endpoint whose payload never
         # drifts would otherwise never get these fields at all (see
         # ops_payload_field_backfill memory: same gap, different field set).
+        # Only when the payload has what the check looks for: a space whose payload has no
+        # locality (and is no network) was rewritten every tick, forever (2026-12-12).
         try:
-            if await _payload_fields_absent(oxigraph_endpoint, graph_uri, subject):
+            fields = fields_for(snap)
+            fills_gap = fields.get("schema:addressLocality") or fields.get("schema:areaServed")
+            if fills_gap and await _payload_fields_absent(oxigraph_endpoint, graph_uri, subject):
                 await write_payload_fields(
                 uid, snap["payload"], graph_uri, subject, oxigraph_endpoint,
-                fields=fields_for(snap), moves=snap.get("media_type") == TURTLE_TYPE,
+                fields=fields, moves=snap.get("media_type") == TURTLE_TYPE,
             )
                 logger.info("[payload-fields] %s backfilled (was absent, content unchanged)", uid)
         except Exception as e:

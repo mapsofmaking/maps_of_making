@@ -51,6 +51,14 @@ def detect_diff(old_snap: dict, new_snap: dict) -> dict | None:
 
     _IGNORED = {"mom:lastFetched", "mom:snapshotDate", "lastFetched", "snapshotDate",
                 "sensors", "extensions", "state"}
+    # SpaceAPI 0.13 keeps the state at the top: "open" and "lastchange" move every time the
+    # door does, which is Axis C (openNow), not a content change. Top level only: "open"
+    # may mean something else deeper in a payload.
+    _TOP_LEVEL_STATE = {"open", "lastchange"}
+    if isinstance(old_snap, dict):
+        old_snap = {k: v for k, v in old_snap.items() if k not in _TOP_LEVEL_STATE}
+    if isinstance(new_snap, dict):
+        new_snap = {k: v for k, v in new_snap.items() if k not in _TOP_LEVEL_STATE}
 
     def _normalize(obj):
         if isinstance(obj, dict):
