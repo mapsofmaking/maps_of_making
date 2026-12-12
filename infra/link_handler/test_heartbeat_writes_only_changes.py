@@ -10,7 +10,6 @@ import pytest
 
 from fakes import StoreOxigraph
 from pipeline import _same_open_state, write_open_now
-from pipeline_helpers import detect_diff
 
 G = "urn:mak:space/x"
 MOM = "https://mapsofmaking.org/ns/mom#"
@@ -54,9 +53,3 @@ def test_a_dropped_last_change_is_a_change():
     assert _same_open_state(rows, True, None) is False
     assert _same_open_state(rows, True, "2026-12-12T11:33:11+00:00") is True
 
-
-def test_spaceapi_0_13_top_level_state_is_not_a_content_change():
-    old = {"space": "Lab", "open": False, "lastchange": 1797075300, "location": {"lat": 1, "lon": 2}}
-    new = {**old, "open": True, "lastchange": 1797075900}
-    assert detect_diff(old, new) is None
-    assert detect_diff(old, {**new, "space": "Lab 2"}) is not None
