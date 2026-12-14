@@ -51,12 +51,12 @@ async def test_mother_sand_reads_with_its_networks_and_what_is_left_behind(space
     out = await read(space_server, MOTHER_SAND)
     v, r = out["validation"], out["record"]
     assert v["schema_valid"] and v["coords_found"] and "_data" not in v and "_source" not in v
-    assert r["name"] == "Mother Sand" and r["kind"] == "space"
-    assert (r["lat"], r["lon"]) == (51.65, 1.7)
+    assert r["name"] == "Mother Sands" and r["kind"] == "space"
+    assert (r["lat"], r["lon"]) == (51.776, 1.504)
     assert r["memberOf"] == ["urn:mak:network/canary", "urn:mak:network/vulca"]
     assert r["sdgs"] == [9, 11, 12, 14, 17]
-    assert r["address"] == "Maunsell Fort, North Sea" and r["timezone"] == "UTC+0"
-    assert r["contact"] == {"email": "bernard@mothersand.example.org", "irc": "#mothersand", "twitter": "@mothersand"}
+    assert r["address"] == "Sunk Head Fort (ruins), North Sea" and r["timezone"] == "UTC+0"
+    assert r["contact"] == {"email": "bernard@mothersands.example.org", "irc": "#mothersands", "twitter": "@mothersands"}
     assert r["opening_hours"].startswith("closed during low tide")
     assert {"ext_canary", "ext_fab", "state", "issue_report_channels"} <= set(r["unmapped"])
     assert "api" not in r["unmapped"] and "api_compatibility" not in r["unmapped"]

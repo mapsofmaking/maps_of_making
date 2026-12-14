@@ -478,10 +478,10 @@ fetch another origin.
 {
   "validation": { "...": "validate-url's answer" },
   "record": {
-    "name": "Mother Sand", "kind": "space",
-    "lat": 51.65, "lon": 1.7, "address": "Maunsell Fort, North Sea", "country_code": "XZ", "timezone": "UTC+0",
+    "name": "Mother Sands", "kind": "space",
+    "lat": 51.776, "lon": 1.504, "address": "Sunk Head Fort (ruins), North Sea", "country_code": "XZ", "timezone": "UTC+0",
     "url": "…", "logo": "…", "description": "…", "opening_hours": "…",
-    "contact": { "email": "…", "irc": "#mothersand", "twitter": "@mothersand" },
+    "contact": { "email": "…", "irc": "#mothersands", "twitter": "@mothersands" },
     "memberOf": ["urn:mak:network/canary", "urn:mak:network/vulca"],
     "sdgs": [9, 11, 12, 14, 17], "knowsAbout": [],
     "areaServed": [], "geolocationFidelity": null,
@@ -499,7 +499,7 @@ fetch another origin.
   keys, and keys inside `location`, `mom`, `ext_fab` (`ext_fab.sdgs` is read when `mom.sdgs`
   is absent) and `ext` (`ext.tags` read as `knowsAbout`); Turtle predicates of the subject, as
   full IRIs. `api`, `api_compatibility` and JSON-LD's `@context`/`@type`/`@id` are not listed (a
-  writer sets them again); JSON-LD `schema:geo` reaches the record through the validation's coordinates.- Fixtures: Mother Sand (`data/canary/baseline.json`), Maakbib, Ingegno (`tests/fixtures/space/ingegno.json`, a member of Maakbib).
+  writer sets them again); JSON-LD `schema:geo` reaches the record through the validation's coordinates.- Fixtures: Mother Sands, the canary (`data/canary/baseline.json`), Maakbib, Ingegno (`tests/fixtures/space/ingegno.json`, a member of Maakbib).
 - Same fetch rules as register: http(s) only, no redirects, 2 MiB, HTML/PDF/images refused.
 - **Public hosts only** (validate, read and register): a URL whose host is, or resolves to, a
   loopback, private, link-local or otherwise non-public address (a container such as `oxigraph`)

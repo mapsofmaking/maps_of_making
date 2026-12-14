@@ -1,22 +1,22 @@
 {
   "api": "0.13",
   "api_compatibility": "15",
-  "space": "Mother Sand",
+  "space": "Mother Sands",
   "logo": "https://mapsofmaking.org/mother-sands-logo.png",
-  "url": "https://mothersand.example.org",
-  "description": "A canary space located on a Maunsell Fort in the North Sea, used to monitor the health of the fishtems and provide early warning of any issues.",
+  "url": "https://mothersands.example.org",
+  "description": "The map's own test instrument, not a real space. A canary on the ruins of Sunk Head, a naval fort in the North Sea demolished in 1967. Its scenarios age it, break it and close it on purpose, to check that the map's health signals still work. Mother Sand, the living space with its own pod, is a separate record: https://mother-sand.pod.mapsofmaking.org/",
   "opening_hours": "closed during low tide because they are out dredging sea floor for material.",
   "location": {
-    "lat": 51.65,
-    "lon": 1.7,
-    "address": "Maunsell Fort, North Sea",
+    "lat": 51.776,
+    "lon": 1.504,
+    "address": "Sunk Head Fort (ruins), North Sea",
     "country_code": "XZ",
     "timezone": "UTC+0"
   },
   "contact": {
-    "email": "bernard@mothersand.example.org",
-    "irc": "#mothersand",
-    "twitter": "@mothersand"
+    "email": "bernard@mothersands.example.org",
+    "irc": "#mothersands",
+    "twitter": "@mothersands"
   },
   "issue_report_channels": ["email"],
   "state": {
