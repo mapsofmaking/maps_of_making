@@ -398,7 +398,11 @@ that record and wrote its own (the same name was enough). Not affected:
 registering the same address again; claiming a seed (`mom:source`
 `scraped-*`, no address), as before; a space and a network of the same name
 (own prefixes, M1). The canary's id `mother-sands` is taken too: a file named
-"Mother Sands" is refused instead of making a second pin.
+"Mother Sands" is refused instead of making a second pin. That is the name
+rule only: the canary itself changes address by a move like any record
+(below), keeping its graph `urn:mak:canary` and its id `mother-sands`. Map
+PR #93 had also refused every move of the canary; that over-constraint was
+lifted on 2026-12-14 (Mother Sand moving from its static JSON to a pod).
 
 **Same name, same place or not (2026-11-21).** A new registration (an
 address the map doesn't hold, no seed of that name to claim) is checked
@@ -454,7 +458,7 @@ hold, so home can show it as one line to copy:
 | `error` | When | Also |
 |---|---|---|
 | `name_taken` | the slug is a record registered from another address (no `replaces`) | `replaces`: that record's address, to send back once the old file holds `add` |
-| `replaces_not_found` | no record has the `replaces` address (or it is the canary, which never moves) | no `id` |
+| `replaces_not_found` | no record has the `replaces` address | no `id` |
 | `replaces_unreachable` | the old file cannot be fetched now | |
 | `moved_to_missing` | the old file has no `mom.movedTo` | |
 | `moved_to_mismatch` | `mom.movedTo` is not exactly `url` | `found`: what it holds |
