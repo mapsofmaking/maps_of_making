@@ -495,7 +495,7 @@ def test_backfill_writes_address_locality_once_on_unchanged_content(
     from pipeline import run_space_pipeline
 
     start, stop = canary_endpoint
-    url = start(mode="open")  # baseline payload: location.address = "Maunsell Fort, North Sea"
+    url = start(mode="open")  # baseline payload: location.address = "Sunk Head Fort (ruins), North Sea"
     try:
         _seed_claimed_no_updated_at(url)
 
@@ -505,7 +505,7 @@ def test_backfill_writes_address_locality_once_on_unchanged_content(
             run_space_pipeline(SPACE_ID, url, SPACE_URI, SPACE_URI, OXIGRAPH_URL)
         )
         locality = _read_address_locality_from_graph()
-        assert locality == "Maunsell Fort", "backfill must derive addressLocality from location.address"
+        assert locality == "Sunk Head Fort (ruins)", "backfill must derive addressLocality from location.address"
 
         # Second run — same content, no diff; must not error or duplicate the triple.
         asyncio.get_event_loop().run_until_complete(

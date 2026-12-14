@@ -112,7 +112,7 @@ SELECT ?v WHERE {{ GRAPH <{CANARY_GRAPH}> {{ <{CANARY_SUBJECT}> mom:address ?v }
             "v",
         )
         assert val is not None, "mom:address not written to canary graph"
-        assert "North Sea" in val or "Maunsell" in val, f"Unexpected address: {val!r}"
+        assert "North Sea" in val or "Sunk Head" in val, f"Unexpected address: {val!r}"
 
     def test_mom_country_code_written(self):
         val = _select_value(
