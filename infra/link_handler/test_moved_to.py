@@ -12,7 +12,7 @@ from fastapi import BackgroundTasks, HTTPException
 from pytest_httpserver import HTTPServer
 
 import main
-from fakes import JSON_TEXT, NETWORK_TTL, TTL, StoreOxigraph
+from fakes import JSON_TEXT, NETWORK_TTL, REPO_ROOT, TTL, StoreOxigraph
 
 SPACE = "urn:mak:space/atelier-du-canal"
 
@@ -103,6 +103,7 @@ async def test_registering_the_same_address_again_is_still_fine(files, monkeypat
 
 @pytest.mark.asyncio
 async def test_a_file_named_like_the_canary_is_refused(files, monkeypatch):
+    """The name rule, kept (2026-12-14): another file never takes the canary's id. The canary itself moves."""
     data = json.loads(JSON_TEXT)
     data["space"] = "Mother Sands"
     with StoreOxigraph() as ox:
@@ -214,18 +215,88 @@ async def test_a_space_cannot_move_into_a_network(files, monkeypatch):
     assert detail["error"] == "kind_changed"
 
 
+# ── The canary moves like any record (2026-12-14) ───────────────────────────
+# Map PR #93 (#85) refused every move of the canary ("it never moves"): an over-constraint, the movedTo
+# proof is the rule for every record. Mother Sand goes from its static JSON to a pod and keeps its graph
+# and id, as a move does. Its graph is not its subject (urn:mak:canary holds urn:mak:canary/mother-sands):
+# a move that wrote the graph as the subject, or took the new name's slug (mother-sand) as the id, would
+# leave a second record on the map or the snapshots under another id.
+
+CANARY = "urn:mak:canary"
+CANARY_SUBJECT = "urn:mak:canary/mother-sands"
+# What load_canary.py leaves in the store, as far as a move cares.
+CANARY_SEED = """INSERT DATA { GRAPH <urn:mak:canary> {
+  <urn:mak:canary/mother-sands> a <https://mapsofmaking.org/ns/mom#Space> ;
+    <https://schema.org/name> "Mother Sands" ;
+    <https://mapsofmaking.org/ns/mom#source> "canary" ;
+    <https://schema.org/geo> [ <https://schema.org/latitude> 51.65 ; <https://schema.org/longitude> 1.7 ] ;
+    <https://mapsofmaking.org/ns/mom#endpointUrl> <%s> . } }"""
+MOTHER_SAND = (REPO_ROOT / "data" / "canary" / "baseline.json").read_text()
+
+
+def canary_json(moved_to=None):
+    data = json.loads(MOTHER_SAND)
+    if moved_to is not None:
+        data.setdefault("mom", {})["movedTo"] = moved_to
+    return json.dumps(data)
+
+
+def subjects(ox, graph):
+    return {str(r.s) for r in ox.store.query(
+        f"SELECT DISTINCT ?s WHERE {{ GRAPH <{graph}> {{ ?s ?p ?o FILTER(isIRI(?s)) }} }}")}
+
+
 @pytest.mark.asyncio
-async def test_the_canary_never_moves(files, monkeypatch):
-    seed = """INSERT DATA { GRAPH <urn:mak:canary> {
-  <urn:mak:canary/mother-sands> <https://mapsofmaking.org/ns/mom#endpointUrl> <%s> } }"""
+async def test_the_canary_moves_like_any_record_and_keeps_its_graph_and_id(files, monkeypatch):
     pod = files.url_for("/pod/space.ttl")
-    old = put(files, "/canary.json", old_json(moved_to=pod), "application/json")
-    put(files, "/pod/space.ttl", TTL, "text/turtle")
-    with StoreOxigraph(seed % old) as ox:
+    old = put(files, "/canary/mother-sands.json", canary_json(moved_to=pod), "application/json")
+    put(files, "/pod/space.ttl", TTL.replace("Atelier du Canal", "Mother Sand"), "text/turtle")
+    with StoreOxigraph(CANARY_SEED % old) as ox:
+        monkeypatch.setattr(main, "OXIGRAPH_ENDPOINT", ox.url)
+        moved = await register(pod, replaces=old)
+        assert graphs(ox) == {CANARY}
+        assert endpoints(ox) == {CANARY: pod}
+        assert subjects(ox, CANARY) == {CANARY_SUBJECT}
+        claimed = await main._query_all_claimed_spaces(ox.url)
+        by_endpoint = await main.get_space_by_endpoint(pod)
+        retry = await register(pod, replaces=old)  # a plain re-registration now: same record, same subject
+        assert graphs(ox) == {CANARY} and subjects(ox, CANARY) == {CANARY_SUBJECT}
+        rows = ox.select(main._SPARQL_SELECT)
+    assert moved["id"] == "mother-sands" and moved["space_uri"] == CANARY_SUBJECT and moved["moved_from"] == old
+    assert moved["space_name"] == "Mother Sand"
+    assert [(c["uid"], c["graph_uri"], c["subject"], c["endpoint_url"]) for c in claimed] == [
+        ("mother-sands", CANARY, CANARY_SUBJECT, pod)]
+    assert by_endpoint == {"id": "mother-sands"}
+    assert retry["id"] == "mother-sands" and retry["space_uri"] == CANARY_SUBJECT and retry["moved_from"] is None
+    # One pin, under the canary's id and its new name.
+    assert [(f["properties"]["id"], f["properties"]["name"]) for f in map(main._binding_to_feature, rows)] == [
+        ("mother-sands", "Mother Sand")]
+    # The snapshot stays under the id, not under the new name's slug.
+    assert main.read_snapshot("mother-sands") is not None and main.read_snapshot("mother-sand") is None
+
+
+@pytest.mark.asyncio
+async def test_a_canary_move_without_the_proof_is_refused_under_the_canary_id(files, monkeypatch):
+    pod = files.url_for("/pod/space.ttl")
+    old = put(files, "/canary/mother-sands.json", canary_json(), "application/json")
+    put(files, "/pod/space.ttl", TTL.replace("Atelier du Canal", "Mother Sand"), "text/turtle")
+    with StoreOxigraph(CANARY_SEED % old) as ox:
         monkeypatch.setattr(main, "OXIGRAPH_ENDPOINT", ox.url)
         detail = await refused(pod, replaces=old)
-        assert graphs(ox) == {"urn:mak:canary"}
-    assert detail["error"] == "replaces_not_found"
+        assert endpoints(ox) == {CANARY: old}
+    assert detail["error"] == "moved_to_missing" and detail["id"] == "mother-sands"
+
+
+@pytest.mark.asyncio
+async def test_the_canary_cannot_move_into_a_network(files, monkeypatch):
+    pod = files.url_for("/pod/network.ttl")
+    old = put(files, "/canary/mother-sands.json", canary_json(moved_to=pod), "application/json")
+    put(files, "/pod/network.ttl", NETWORK_TTL, "text/turtle")
+    with StoreOxigraph(CANARY_SEED % old) as ox:
+        monkeypatch.setattr(main, "OXIGRAPH_ENDPOINT", ox.url)
+        detail = await refused(pod, replaces=old)
+        assert endpoints(ox) == {CANARY: old}
+    assert detail["error"] == "kind_changed" and detail["id"] == "mother-sands"
 
 
 @pytest.mark.asyncio

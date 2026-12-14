@@ -129,7 +129,10 @@ _NETWORK_ID_PREFIX = "network_"
 
 def _id_of(uri: str) -> str:
     """The map's id for a space or network IRI: `<slug>` for urn:mak:space/<slug> (and the
-    canary's last segment), `network_<slug>` for urn:mak:network/<slug>."""
+    canary's last segment), `network_<slug>` for urn:mak:network/<slug>. The canary's graph alone
+    (what a lookup by address finds) is the canary too: `mother-sands`, not `urn:mak:canary`."""
+    if uri == _CANARY_GRAPH:
+        return _CANARY_ID
     if uri.startswith(_KIND_PREFIX["network"]):
         return _NETWORK_ID_PREFIX + uri[len(_KIND_PREFIX["network"]):]
     return uri.rsplit("/", 1)[-1] if "/" in uri else uri
@@ -137,13 +140,20 @@ def _id_of(uri: str) -> str:
 
 def _graph_of(space_id: str) -> tuple[str, str]:
     """(graph, subject) for a map id, the inverse of _id_of. The canary has its own graph."""
-    if space_id == "mother-sands":
-        return "urn:mak:canary", f"urn:mak:canary/{space_id}"
+    if space_id == _CANARY_ID:
+        return _CANARY_GRAPH, f"{_CANARY_GRAPH}/{space_id}"
     if space_id.startswith(_NETWORK_ID_PREFIX):
         uri = _KIND_PREFIX["network"] + space_id[len(_NETWORK_ID_PREFIX):]
     else:
         uri = _KIND_PREFIX["space"] + space_id
     return uri, uri
+
+
+def _record_of(graph_uri: str) -> tuple[str, str]:
+    """(graph, subject) of a record found by its address (_find_graph_by_endpoint answers a graph).
+    Graph and subject are one IRI, except for the canary: graph urn:mak:canary, subject
+    urn:mak:canary/mother-sands. Writing the graph as the subject would leave a second, nameless record."""
+    return _graph_of(_CANARY_ID) if graph_uri == _CANARY_GRAPH else (graph_uri, graph_uri)
 
 
 async def _find_seeded_graph_by_name(
@@ -266,8 +276,11 @@ SELECT ?u WHERE {{ GRAPH <{graph_uri}> {{ ?s mom:endpointUrl ?u }} }} LIMIT 1"""
     return rows[0]["u"]["value"] if rows else None
 
 
-# The canary's id (urn:mak:canary/mother-sands): no registered file may take it as its own.
+# The canary's id (urn:mak:canary/mother-sands): no registered file may take it as its own, so a
+# file named "Mother Sands" never makes a second pin. That is the name rule, not a freeze: the canary
+# itself changes address by a move (movedTo + replaces) like any record, and keeps this id and graph.
 _CANARY_ID = "mother-sands"
+_CANARY_GRAPH = "urn:mak:canary"
 
 # Two records of the same name and kind closer than this are one space, registered twice (#85 follow-up,
 # 2026-11-21): the second is refused. Farther apart, they are two places (OpenFab in Brussels and in
@@ -1280,8 +1293,9 @@ async def _move_target(replaces: str, url: str, kind: str) -> str:
     old_graph = await _find_graph_by_endpoint(OXIGRAPH_ENDPOINT, replaces)
     if old_graph is None:
         raise _move_refusal("replaces_not_found", url)
-    if old_graph == "urn:mak:canary":
-        raise _move_refusal("replaces_not_found", url)  # the canary is the map's own test, it never moves
+    # The canary moves like any record (2026-12-14). Map PR #93 (#85) refused it here ("the canary is
+    # the map's own test, it never moves"): an over-constraint, the movedTo proof below is the rule for
+    # every record. It keeps urn:mak:canary and the id mother-sands (_record_of), as a move keeps both.
     old = await _fetch_and_validate(replaces)
     old_data = old.pop("_data", None)
     old.pop("_source", None)
@@ -1293,8 +1307,9 @@ async def _move_target(replaces: str, url: str, kind: str) -> str:
         raise _move_refusal("moved_to_missing", url, id=_id_of(old_graph))
     if not isinstance(moved_to, str) or moved_to.strip() != url.strip():
         raise _move_refusal("moved_to_mismatch", url, id=_id_of(old_graph), found=str(moved_to))
-    if not old_graph.startswith(_KIND_PREFIX[kind]):
+    if not (old_graph.startswith(_KIND_PREFIX[kind]) or (old_graph == _CANARY_GRAPH and kind == "space")):
         # A space becoming a network (or back) would change its id: register it as itself instead.
+        # The canary is a space in its own graph.
         raise _move_refusal("kind_changed", url, id=_id_of(old_graph))
     return old_graph
 
@@ -1329,13 +1344,12 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
         # #85: the record registered from `replaces` moves to this address, keeping its graph and id
         # (its snapshots live under that id). Proof: the old file names this address in mom.movedTo.
         # Already registered from this address (a retry after the move): the branch above, as any re-registration.
-        graph_uri = space_uri = await _move_target(req.replaces, req.url, kind)
+        graph_uri, space_uri = _record_of(await _move_target(req.replaces, req.url, kind))
         moved_endpoint = req.replaces
         logger.info("[register] move: %s takes over %s (%s)", req.url, req.replaces, graph_uri)
     elif existing_endpoint_uri:
         logger.info("[register] endpoint-dedup: %r already exists as %s — reusing URI", req.url, existing_endpoint_uri)
-        graph_uri = existing_endpoint_uri
-        space_uri = existing_endpoint_uri
+        graph_uri, space_uri = _record_of(existing_endpoint_uri)  # the canary's subject is not its graph
         # Drop any orphaned seeded graph with the same name but a different URI
         # (e.g. compound-slug seed openfab-ixelles alongside confirmed openfab).
         orphan_uri = await _find_seeded_graph_by_name(OXIGRAPH_ENDPOINT, name, kind, lat, lon)
@@ -1383,7 +1397,8 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
 
     # The snapshot and the first tick go under the id the map uses for this graph (_id_of), as
     # the heartbeat does: a claimed seed or a network must not write under another record's name.
-    if space_uri.startswith(tuple(_KIND_PREFIX.values())):
+    # The canary too (a move, or registering its address again): mother-sands, never the new name's slug.
+    if space_uri.startswith((*_KIND_PREFIX.values(), _CANARY_GRAPH + "/")):
         slug = _id_of(space_uri)
 
     cls: dict = {}
