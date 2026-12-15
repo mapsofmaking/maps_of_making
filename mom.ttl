@@ -93,7 +93,7 @@ mom:geolocationNote
 mom:memberOf
   a owl:ObjectProperty ;
   rdfs:label "Member of" ;
-  rdfs:comment "A network (or other organisation) this space or network belongs to, as the member declares it: a network IRI (http(s), or urn:mak:network/<slug> for networks the map knows by slug). Membership is a handshake read from both sides (solid-kit ADR 006); this is the member's side. Declared 2026-11-19; in use since the SpaceAPI ingest (JSON `mom.memberOf`)." ;
+  rdfs:comment "A network (or other organisation) this space or network belongs to, as the member declares it: a network IRI (http(s), or urn:mak:network/<slug> for networks the map knows by slug). Membership is a handshake read from both sides (solid-kit ADR 006); this is the member's side. For a network that is a Solid collective, the member declares it with org:memberOf in the account's profile (solid-kit ADR 006 §2, §11), not with this term; mom:memberOf in a space's own file remains for networks with no collective to join, and is the predicate the map's own index uses for both. Declared 2026-11-19; in use since the SpaceAPI ingest (JSON `mom.memberOf`). Usage note added 2026-12-15; the term, its domain and its meaning are unchanged." ;
   rdfs:domain [ a owl:Class ; owl:unionOf ( mom:Space mom:Network ) ] .
 
 mom:address
