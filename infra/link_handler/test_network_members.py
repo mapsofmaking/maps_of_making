@@ -11,9 +11,11 @@ import pytest
 from fastapi import HTTPException
 
 import main
-from snapshot_store import mint_observed_at, write_snapshot
+from snapshot_store import mint_observed_at, write_account, write_snapshot
 
-NETWORK_FILE = "https://maakbib.pod.example/space.ttl"
+NETWORK_ROOT = "https://maakbib.pod.example/"
+NETWORK_FILE = NETWORK_ROOT + "space.ttl"
+WEBID = "https://lab.pod.example/profile/card#me"
 
 
 def feature(id_, **props):
@@ -59,10 +61,52 @@ async def test_lists_each_member_with_its_file_and_public_contact(mapfile, graph
     assert got["id"] == "network_maakbib"
     assert got["members"] == [
         {"id": "ingegno", "name": "Ingegno", "endpoint_url": "https://gitlab.example/ingegno.json", "media_type": "application/json",
-         "contact": [{"type": "email", "value": "hello@ingegno.example"}, {"type": "matrix", "value": "#ingegno:matrix.org"}]},
+         "contact": [{"type": "email", "value": "hello@ingegno.example"}, {"type": "matrix", "value": "#ingegno:matrix.org"}],
+         "webid": None, "asked": False},
         {"id": "on-a-pod", "name": "On a pod", "endpoint_url": "https://on-a-pod.pod.example/space.ttl", "media_type": "text/turtle",
-         "contact": [{"type": "email", "value": "pod@on-a-pod.example"}]},
+         "contact": [{"type": "email", "value": "pod@on-a-pod.example"}],
+         "webid": None, "asked": False},
     ]
+
+
+async def the_lab(mapfile):
+    mapfile(feature("network_maakbib", kind="network", members=["lab"]),
+            feature("lab", name="Lab", endpoint_url="https://lab.pod.example/space.ttl"))
+    (lab,) = (await main.get_network_members(NETWORK_FILE))["members"]
+    return lab["webid"], lab["asked"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("claims, asked", [
+    ([NETWORK_ROOT + "collective.ttl#maakbib"], True),
+    (["https://elsewhere.example/config.ttl#x", NETWORK_ROOT + "config.ttl#maakbib"], True),
+    ([NETWORK_FILE + "#space"], True),
+    (["urn:mak:network/maakbib"], True),
+    (["https://elsewhere.example/collective.ttl#maakbib"], False),
+    ([NETWORK_ROOT + "team.ttl#maakbib"], False),
+    ([], False),
+])
+async def test_says_whether_the_account_itself_asked(mapfile, graph, claims, asked):
+    write_account("network_maakbib", NETWORK_ROOT, None, [])
+    write_account("lab", "https://lab.pod.example/", WEBID, claims)
+    assert await the_lab(mapfile) == (WEBID, asked)
+
+
+@pytest.mark.asyncio
+async def test_a_claim_in_the_spaces_file_alone_is_not_asking(mapfile, graph):
+    write_account("network_maakbib", NETWORK_ROOT, None, [])
+    write_account("lab", "https://lab.pod.example/", WEBID, [])
+    write_snapshot("lab", mint_observed_at(), {"name": "Lab", "mom": {"memberOf": ["urn:mak:network/maakbib"]}},
+                   media_type="text/turtle", raw_text="")
+    assert await the_lab(mapfile) == (WEBID, False)
+
+
+@pytest.mark.asyncio
+async def test_a_network_whose_pod_is_not_known_is_named_by_its_own_file_only(mapfile, graph):
+    write_account("lab", "https://lab.pod.example/", WEBID, [NETWORK_ROOT + "collective.ttl#maakbib"])
+    assert await the_lab(mapfile) == (WEBID, False)
+    write_account("lab", "https://lab.pod.example/", WEBID, [NETWORK_FILE])
+    assert await the_lab(mapfile) == (WEBID, True)
 
 
 @pytest.mark.asyncio

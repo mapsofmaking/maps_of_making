@@ -82,6 +82,19 @@ def network_addresses(records: dict[str, dict], roots: dict[str, str]) -> dict[s
     return out
 
 
+def named_network(iri: str, by_address: dict[str, str]) -> str:
+    """The network `iri` means, by one of its addresses (network_addresses); an IRI that is none of them, as it is."""
+    return by_address.get(_bare(iri), iri)
+
+
+def asked_to_join(account: Optional[dict], network: str, endpoint: str, network_root: Optional[str]) -> bool:
+    """Whether the account itself says it belongs to `network` (registered from `endpoint`, in the pod at
+    `network_root` if it is in one). What the space's own file says is not a request to join."""
+    roots = {network: network_root} if network_root else {}
+    by_address = network_addresses({network: {"network": True, "endpoint": endpoint}}, roots)
+    return any(named_network(m, by_address) == network for m in (account or {}).get("member_of") or [])
+
+
 async def sync_memberships(oxigraph_endpoint: str, uid_of: Callable[[str], str], db_path: Optional[str] = None) -> int:
     """Write `mom:memberOf` where the index differs from what is declared. Returns how many records were written
     (none on an ordinary pass: every update grows the store's log, see pipeline.py)."""
@@ -93,9 +106,6 @@ async def sync_memberships(oxigraph_endpoint: str, uid_of: Callable[[str], str],
     by_address = network_addresses(records, roots)
     networks = {s for s, r in records.items() if r["network"]}
 
-    def network_of(iri: str) -> str:
-        return by_address.get(_bare(iri), iri)
-
     updates: list[str] = []
     for subject, r in records.items():
         if r["source"] != "self-registered":
@@ -105,8 +115,8 @@ async def sync_memberships(oxigraph_endpoint: str, uid_of: Callable[[str], str],
         if snap is None:
             continue  # never read: nothing says what it declares
         declared = fields_for(snap).get("mom:memberOf") or []
-        wanted = {network_of(str(m)) for m in declared if not _BAD_IRI.search(str(m))}
-        claims = {network_of(m) for m in accounts.get(uid, {}).get("member_of", [])}
+        wanted = {named_network(str(m), by_address) for m in declared if not _BAD_IRI.search(str(m))}
+        claims = {named_network(m, by_address) for m in accounts.get(uid, {}).get("member_of", [])}
         wanted = (wanted | (claims & networks)) - {subject}
         if wanted == r["member_of"]:
             continue

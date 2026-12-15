@@ -36,10 +36,10 @@ from spaceapi_extract import escape_literal, extract_core, extract_mom, kind_of,
 from spaceapi_extract.area import clean_area, clean_area_name, clean_areas
 from spaceapi_extract.turtle import safe_iri
 
-from memberships import sync_memberships
+from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config
-from snapshot_store import mint_observed_at, write_snapshot, read_last_ok_observed_at, read_snapshot
+from snapshot_store import mint_observed_at, write_snapshot, read_accounts, read_last_ok_observed_at, read_snapshot
 from source import as_spaceapi, fetch_source, non_public_host, snapshot_parts
 from read_record import read_record
 from utils import MOM, SCHEMA, _ALLOWED_SCHEMES, _sparql_str, _sparql_iri, _slug
@@ -1646,7 +1646,9 @@ async def get_space_raw(space_id: str):
 # network's feature, _link_networks), with what home needs to reach them: the card's id and name,
 # the file's address, its kind of file, and the contact the map already shows publicly. Read from
 # spaces.geojson (the same list the map draws) plus each Turtle member's snapshot for its contact,
-# as /raw does. Nothing here is private: every field is on the public map already.
+# as /raw does. Nothing here is private: every field is on the public map already, or in the
+# account's public profile (`webid`, `asked`: account.py). `asked` is the account's own claim; whether
+# the network accepted it is in its roster, which the map doesn't read (#127).
 
 def _contact_list(contact: Any) -> list[dict]:
     """A contact as [{type, value}]: a JSON file's dict (`{"email": ...}`) or a Turtle file's list."""
@@ -1675,6 +1677,8 @@ async def get_network_members(url: str):
     features = _features_by_id()
     # Registered but not drawn yet (the rebuild runs after the answer): no members yet, not an error.
     names = (features.get(network_id) or {}).get("properties", {}).get("members") or []
+    accounts = read_accounts()
+    network_root = (accounts.get(network_id) or {}).get("root")
     members = []
     for member_id in names:
         props = (features.get(member_id) or {}).get("properties")
@@ -1691,6 +1695,8 @@ async def get_network_members(url: str):
             "endpoint_url": props.get("endpoint_url", ""),
             "media_type": media_type,
             "contact": _contact_list(contact),
+            "webid": (accounts.get(member_id) or {}).get("webid"),
+            "asked": asked_to_join(accounts.get(member_id), graph, url.strip(), network_root),
         })
     return {"id": network_id, "members": members}
 
