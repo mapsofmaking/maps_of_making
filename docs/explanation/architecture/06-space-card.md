@@ -91,8 +91,8 @@ The map holds two kinds of entity: **spaces** (places, with a pin) and **network
   it belongs to.
 - **Quick Facts**: description, website, **Contact hours** (its `opening_hours`, only when given),
   contact. No *Hours* / *Next event* rows: a network has no door.
-- **Members · N**: the spaces that name it with `mom:memberOf` (`members` in `spaces.geojson`), each
-  opening its own card.
+- **Members · N**: the spaces that say they belong to it (`members` in `spaces.geojson`), each opening
+  its own card. A claim, and the card says so: the roster, which holds who was accepted, is private (#127).
 - **Embed this network**: the preset drawer with `networks=<its IRI>` and the box around its
   members, so a network embeds its own map.
 - No *"What your data unlocks"*: the subset ladder is a space's. Health banners and Source Data stay.

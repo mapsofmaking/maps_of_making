@@ -1198,7 +1198,8 @@ function glyphColorExpr(surface) {
       ]));
     }
 
-    // ── Members (a network): the spaces that name it with mom:memberOf, each opening its own card ──
+    // ── Members (a network): the spaces that say they belong to it, each opening its own card ──
+    // A claim, not a confirmation: whether the network accepted them is in its roster, which is private (#127).
     if (net) {
       const members = membersOf(s).sort((a, b) => String(a.name).localeCompare(String(b.name)));
       const SHOWN = 50;
@@ -1218,8 +1219,9 @@ function glyphColorExpr(surface) {
       }
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, [`Members · ${members.length}`]),
+        members.length ? el('div', { style: { fontSize: '13px', color: 'var(--muted)', margin: '4px 0 8px' } }, ["These spaces say they're part of this network."]) : null,
         members.length ? list
-          : el('div', { class: 'sp-fact-empty' }, ['No member space on the map yet. A space joins by naming this network in its file (mom:memberOf).']),
+          : el('div', { class: 'sp-fact-empty' }, ['No space on the map says it is part of this network yet. A space shows here once its account asks to join.']),
       ]));
     }
 

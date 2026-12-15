@@ -46,6 +46,17 @@ def init_snapshot_db(db_path: Optional[str] = None) -> None:
         con.execute("ALTER TABLE snapshots ADD COLUMN media_type TEXT")
     if "raw_text" not in cols:
         con.execute("ALTER TABLE snapshots ADD COLUMN raw_text TEXT")
+    # #102: what the account of a space's pod declares (account.py). Beside the snapshot, not in it:
+    # joining a network is not a change of the space's file, so it must not count as "updated".
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS accounts (
+            uid TEXT PRIMARY KEY,
+            root TEXT NOT NULL,
+            webid TEXT,
+            member_of TEXT NOT NULL,
+            read_at TEXT NOT NULL
+        )
+    """)
     con.commit()
     con.close()
 
@@ -110,6 +121,40 @@ def read_snapshot(uid: str, db_path: Optional[str] = None) -> Optional[dict]:
         "media_type": row[7] or "application/json",
         "raw_text": row[8],
     }
+
+
+def write_account(uid: str, root: str, webid: Optional[str], member_of: list[str], db_path: Optional[str] = None) -> None:
+    """Keep what the account of `uid`'s pod declares: the pod's root, the WebID, the IRIs it says it belongs to."""
+    path = db_path or _get_db_path()
+    init_snapshot_db(path)
+    con = sqlite3.connect(path)
+    con.execute("""
+        INSERT INTO accounts (uid, root, webid, member_of, read_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(uid) DO UPDATE SET
+            root=excluded.root, webid=excluded.webid, member_of=excluded.member_of, read_at=excluded.read_at
+    """, (uid, root, webid, json.dumps(member_of), mint_observed_at()))
+    con.commit()
+    con.close()
+
+
+def forget_account(uid: str, unless_root: Optional[str] = None, db_path: Optional[str] = None) -> None:
+    """Drop what was kept for `uid`: its file is no longer in a pod, or (`unless_root`) is now in another one."""
+    path = db_path or _get_db_path()
+    init_snapshot_db(path)
+    con = sqlite3.connect(path)
+    con.execute("DELETE FROM accounts WHERE uid=? AND root IS NOT ?", (uid, unless_root))
+    con.commit()
+    con.close()
+
+
+def read_accounts(db_path: Optional[str] = None) -> dict[str, dict]:
+    """{uid: {root, webid, member_of}} for every space or network whose file is in a pod."""
+    path = db_path or _get_db_path()
+    init_snapshot_db(path)
+    con = sqlite3.connect(path)
+    rows = con.execute("SELECT uid, root, webid, member_of FROM accounts").fetchall()
+    con.close()
+    return {r[0]: {"root": r[1], "webid": r[2], "member_of": json.loads(r[3])} for r in rows}
 
 
 def mint_observed_at() -> str:

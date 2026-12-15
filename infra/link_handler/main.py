@@ -36,6 +36,7 @@ from spaceapi_extract import escape_literal, extract_core, extract_mom, kind_of,
 from spaceapi_extract.area import clean_area, clean_area_name, clean_areas
 from spaceapi_extract.turtle import safe_iri
 
+from memberships import sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config
 from snapshot_store import mint_observed_at, write_snapshot, read_last_ok_observed_at, read_snapshot
@@ -980,6 +981,10 @@ _rematerialize_lock = asyncio.Lock()
 
 async def _rematerialize_geojson() -> None:
     async with _rematerialize_lock:
+        try:
+            await sync_memberships(OXIGRAPH_ENDPOINT, _id_of)
+        except Exception as e:
+            logger.warning("[membership] not brought up to date (non-fatal): %s", e)
         await _rematerialize_geojson_locked()
 
 

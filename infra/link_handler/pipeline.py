@@ -37,7 +37,10 @@ if _scripts_dir not in sys.path:
 
 from spaceapi_extract import extract_core, extract_mom, triples_for
 
-from snapshot_store import mint_observed_at, write_snapshot, read_snapshot, mark_unreachable
+from account import pod_root, read_account
+from snapshot_store import (
+    forget_account, mark_unreachable, mint_observed_at, read_snapshot, write_account, write_snapshot,
+)
 from source import TURTLE_TYPE, fetch_source, snapshot_parts
 from pipeline_helpers import detect_diff, _extract_open_now, _extract_last_open_change
 
@@ -46,6 +49,17 @@ logger = logging.getLogger(__name__)
 MOM_NS = "https://mapsofmaking.org/ns/mom#"
 SCHEMA_NS = "https://schema.org/"
 XSD_DT = "http://www.w3.org/2001/XMLSchema#dateTime"
+
+
+async def _follow_account(client: httpx.AsyncClient, uid: str, root: Optional[str], db_path: Optional[str]) -> None:
+    """Keep what the account of the file's pod says it belongs to (#102), read at every fetch: joining or leaving
+    a network changes the profile, never the space's file. memberships.py takes it to the index."""
+    forget_account(uid, unless_root=root, db_path=db_path)
+    if root is None:
+        return
+    account = await read_account(client, root)
+    if account is not None:
+        write_account(uid, account.root, account.webid, account.member_of, db_path=db_path)
 
 
 async def fetch_snapshot(
@@ -69,6 +83,12 @@ async def fetch_snapshot(
             headers={"User-Agent": "MapsOfMaking-heartbeat/1.0 (+https://mapsofmaking.org)"},
         ) as client:
             fetched = await fetch_source(client, endpoint_url)
+            if fetched.status_code == 200 and fetched.source.ok:
+                root = pod_root(endpoint_url, fetched.headers.get("link"))
+                try:
+                    await _follow_account(client, uid, root, db_path)
+                except Exception as e:
+                    logger.warning("[account] %s not followed (non-fatal): %s", uid, e)
     except httpx.HTTPError as e:
         reason = f"Network error: {e.__class__.__name__}"
         logger.warning("[axis-a] %s fetch raised %s — marking unreachable", uid, e.__class__.__name__)

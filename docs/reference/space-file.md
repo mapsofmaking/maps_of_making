@@ -27,7 +27,7 @@
 | website | no | `url` | `schema:url` (IRI) | `schema:url` |
 | logo | no | `logo` | `schema:logo` (IRI) | `schema:logo` |
 | opening hours (tile C) | no | `opening_hours` | `schema:openingHours` | `schema:openingHours` |
-| networks (join tile) | no | `mom.memberOf` | `mom:memberOf` (IRIs) | `mom:memberOf` |
+| networks (import) | no | `mom.memberOf` | `mom:memberOf` (IRIs), for a network with no collective to join; else the account's profile says it ("Members" below) | `mom:memberOf` |
 | SDGs (import, #73) | no | `mom.sdgs` (1–17) | `mom:sdgs` (integers 1–17) | `mom:sdgs` |
 | topics (import, #73) | no | `knowsAbout` (list of text) | `schema:knowsAbout` (literals, ≤ 50, ≤ 200 chars each) | `schema:knowsAbout` |
 
@@ -215,6 +215,35 @@ claimed seed) under the other kind's prefix moves: a network in
 `urn:mak:space/<slug>` is written to `urn:mak:network/<slug>` and the old
 graph dropped in the same update (and the other way round, for a file that
 changed kind). Registering a network's address again migrates it.
+
+**Where a membership is declared** (2026-12-15, #102). Once, by the member:
+
+- **A space in a pod: the account's profile.** The backoffice writes
+  `org:memberOf <the collective's IRI>` in `profile/card` when the account asks
+  to join (solid-kit ADR 006 §2), and takes it out when it leaves. The map reads
+  it at every tick (`infra/link_handler/account.py`); `space.ttl` says nothing
+  about it and needs no line for it.
+  - The pod's root is the one the server names for the file (`Link`,
+    `solid:storageDescription`); the profile counts only when its subject names
+    that root as its `pim:storage`.
+  - The collective's IRI is `collective.ttl#…` at the root of the network's own
+    pod, or `config.ttl#…`, its address before the move (ADR 006 §10).
+  - Only networks registered on the map are kept: what else an account belongs to
+    is not shown.
+  - A profile that can't be read this time (timeout, server error, broken file)
+    keeps what was known. One that is no longer public (401, 403, 404) declares
+    nothing.
+  - Joining or leaving does not change `mom:updatedAt`: the space's file didn't
+    change.
+- **The space's own file**, for a network with no collective to join
+  (`urn:mak:network/vulca`), and for a JSON file, which has no account.
+
+The index holds both as `mom:memberOf`, and what is no longer declared goes
+(`memberships.py`). Seeded records keep the tag of the federation they came from.
+
+It is a **claim**: whether the network accepted is in its roster, which is
+private. The card says "these spaces say they're part of this network"; showing
+confirmed members is #127.
 
 **Members.** A network's members are the spaces whose `mom:memberOf` is its
 IRI (`urn:mak:network/<slug>`), or the address of its own file (its endpoint
