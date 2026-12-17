@@ -1,7 +1,7 @@
 // node --test: the globe view's camera and edge-case rules (web/js/globe.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewZoom, overviewCamera, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM } from '../js/globe.js';
+import { overviewZoom, overviewCamera, landingZoom, landingCamera, LANDING_CENTER, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM } from '../js/globe.js';
 
 test('the overview zoom fits the planet on a phone and a desktop', () => {
   assert.equal(overviewZoom(1440, 900), GLOBE_MAX_ZOOM);
@@ -40,4 +40,14 @@ test('the embed bbox is left out while the planet is in view', () => {
   assert.ok(!embedBboxUseful(2.9));
   assert.ok(embedBboxUseful(3));
   assert.ok(!embedBboxUseful(undefined));
+});
+
+test('the landing view is low orbit over Europe, the same slice on every screen', () => {
+  assert.ok(Math.abs(landingZoom(1176, 784) - 4.17) < 0.05);   // a 13" laptop: about z4.1
+  assert.ok(landingZoom(2560, 1440) > landingZoom(1176, 784));  // a wider screen zooms in to show the same span
+  assert.ok(landingZoom(390, 844) >= 2.5);                       // a phone still lands on Europe, not the whole planet
+  assert.equal(landingZoom(0, 0), 4);
+  const c = landingCamera(1440, 900);
+  assert.deepEqual(c.center, LANDING_CENTER);
+  assert.ok(c.zoom > 3 && c.zoom <= 5 && c.pitch > 0);
 });

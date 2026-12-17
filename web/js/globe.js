@@ -22,6 +22,23 @@ export function overviewCamera(width, height) {
   return { center: [...GLOBE_CENTER], zoom: overviewZoom(width, height), pitch: GLOBE_PITCH, bearing: 0 };
 }
 
+// Where the map lands: low orbit over Europe, the planet's curve still showing at the edge.
+// The zoom is set so about LANDING_SPAN_LON degrees of longitude fill the window's width
+// (or 1.6 times its height, on a narrow phone held upright), so every screen sees the same slice.
+export const LANDING_CENTER = [8, 47];
+export const LANDING_SPAN_LON = 46;
+export const LANDING_PITCH = 20;
+const LANDING_MIN_ZOOM = 2.5, LANDING_MAX_ZOOM = 5;
+export function landingZoom(width, height) {
+  const side = Math.min(width || 0, (height || 0) * 1.6);
+  if (!(side > 0)) return 4;
+  const z = Math.log2((side * 360) / (512 * LANDING_SPAN_LON));
+  return Math.min(LANDING_MAX_ZOOM, Math.max(LANDING_MIN_ZOOM, Math.round(z * 100) / 100));
+}
+export function landingCamera(width, height) {
+  return { center: [...LANDING_CENTER], zoom: landingZoom(width, height), pitch: LANDING_PITCH, bearing: 0 };
+}
+
 // Parameters that mean "show me this place or this slice": no descent from space for these.
 const DEEP_LINK_PARAMS = ['lat', 'lon', 'bbox', 'center', 'space', 'preset', 'networks', 'country', 'status', 'specialty', 'q'];
 export function isDeepLink(search) {

@@ -7,7 +7,7 @@ import { setDrawer } from './drawers.js';
 import { updateCounts } from './find.js';
 import { selectSpace } from './detail.js';
 import { showEmbedPopup } from './embed.js';
-import { overviewCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart } from './globe.js';
+import { overviewCamera, landingCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart } from './globe.js';
 
 // ───────────────────────────── map
 // Dev: OpenFreeMap (CORS-enabled, no key). Production: swap TILES_URL to self-hosted PMTiles on VPS.
@@ -119,13 +119,13 @@ export function initMap() {
   if (hasViewport) {
     initCamera = { center: [qlon, qlat], zoom: 13 };
   } else {
-    // The planet seen from space, not a fit to the data (which would zoom to Europe and hide the rest).
-    initCamera = overviewCamera(window.innerWidth, window.innerHeight);
+    // Low orbit over Europe, the planet's curve at the edge; zooming out shows the whole globe.
+    initCamera = landingCamera(window.innerWidth, window.innerHeight);
   }
-  // First open on the bare address: the planet settles into place from slightly further out.
+  // First open on the bare address: from space (the whole planet, turned away) down to the landing view.
   const descend = !hasViewport && shouldDescend({ isEmbed: IS_EMBED, reducedMotion: _prefersReducedMotion(), search: window.location.search });
   const overview = initCamera;
-  if (descend) initCamera = { ...initCamera, ...descentStart(initCamera) };
+  if (descend) initCamera = { ...initCamera, ...descentStart(overviewCamera(window.innerWidth, window.innerHeight)) };
   map = new maplibregl.Map({
     container: 'map',
     style: buildStyle(),
@@ -143,7 +143,7 @@ export function initMap() {
     document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   });
   // A touch, a drag or a wheel turn during the descent stops it where the visitor took over.
-  if (descend) map.once('style.load', () => map.easeTo({ ...overview, duration: 2800, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+  if (descend) map.once('style.load', () => map.easeTo({ ...overview, duration: 3600, easing: (t) => 1 - Math.pow(1 - t, 3) }));
 
   const dismissLoader = () => {
     const ld = $('#loader');
@@ -468,9 +468,9 @@ export function highlightSelected() {
 }
 
 // ───────────────────────────── camera fit
-// "Back to space": the logo and Reset land here.
+// "Home": the logo and Reset go back to the landing view over Europe (zoom out for the whole globe).
 export function flyToOverview() {
-  const cam = overviewCamera(window.innerWidth, window.innerHeight);
+  const cam = landingCamera(window.innerWidth, window.innerHeight);
   if (_prefersReducedMotion()) map.jumpTo(cam);
   else map.flyTo({ ...cam, speed: 1.1, essential: false });
 }
