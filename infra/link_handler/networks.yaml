@@ -1,0 +1,11 @@
+# Names of the networks the map knows only by a list: no file of their own to read a name from.
+# A network that has its own file (a pod's collective.ttl, or its record) is named by that file;
+# this file is the fallback for the rest. Key: the slug in urn:mak:network/<slug>.
+fabnet: Fab Lab Network
+vow: Verbund Offener Werkstätten
+spaceapi: SpaceAPI hackerspaces
+fabtafel: FabTafel
+repaircafe: Repair Café
+vulca: VULCA
+maakbib: MaakBib
+canary: Canary (test)
