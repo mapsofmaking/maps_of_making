@@ -8,11 +8,11 @@
 // embed), add-space.js and drawers.js. This file wires the top bar and boots.
 import { $, $$, el } from './js/dom.js';
 import { statusLabel } from './js/labels.js';
-import { state, IS_EMBED, isFindActive } from './js/state.js';
+import { state, IS_EMBED } from './js/state.js';
 import { loadData, fetchData, ingestGeoJSON } from './js/data.js';
 import { map, initMap, refreshSpacesLayer, highlightSelected, flyToOverview } from './js/map.js';
 import { setDrawer, closeDrawer, toggleDrawer } from './js/drawers.js';
-import { buildFilterChips, updateCounts, wireFind } from './js/find.js';
+import { buildFilterChips, updateCounts, wireFind, handleFindKeys } from './js/find.js';
 import { renderDetail } from './js/detail.js';
 import { applyUrlParams, renderPresetPreview } from './js/embed.js';
 import { initAddUrl } from './js/add-space.js';
@@ -104,19 +104,11 @@ function wireUI() {
   });
   $$('[data-close]').forEach((b) => b.addEventListener('click', () => closeDrawer(b.dataset.close)));
 
-  // ESC: if Find is open and active → reset first; second press closes
+  // Find's keys first (/ and Ctrl+K open it; in Find, Esc clears the words, then the filters,
+  // then closes). Esc elsewhere closes the drawer in front.
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (state.openDrawer === 'find' && isFindActive()) {
-        $('#btn-reset-filters').click();
-        return;
-      }
-      if (state.openDrawer) { closeDrawer(state.openDrawer); return; }
-    }
-    if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
-      e.preventDefault();
-      setDrawer('find');
-    }
+    if (handleFindKeys(e)) return;
+    if (e.key === 'Escape' && state.openDrawer) closeDrawer(state.openDrawer);
   });
 
   // Find: the results list, the search box, Reset

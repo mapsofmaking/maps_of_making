@@ -323,12 +323,17 @@ export function ensureSpacesLayers() {
   return true;
 }
 
-// Re-apply the ladder paint + radius. findActive = flat pin size for visibility.
-export function applyLadderPaint(findActive = false) {
+// The dots' size while Find narrows the map: still growing with the zoom (a flat 6 px turned
+// 2,300 matches into one blot at world zoom), larger the fewer they are, so a handful stands out.
+export function findDotScale(count) {
+  return count <= 30 ? 1.3 : count <= 300 ? 0.95 : count <= 1000 ? 0.75 : 0.6;
+}
+// Re-apply the ladder paint + radius. findActive: the matches' size (findDotScale).
+export function applyLadderPaint(findActive = false, count = Infinity) {
   if (map.getLayer('spaces-point')) {
     map.setPaintProperty('spaces-point', 'circle-color', ladderColorExpr());
     map.setPaintProperty('spaces-point', 'circle-radius',
-      findActive ? 6 : radiusExpr(DOT_SCALE));
+      radiusExpr(findActive ? findDotScale(count) : DOT_SCALE));
     map.setPaintProperty('spaces-point', 'circle-stroke-color',
       ['case', ['boolean', ['feature-state', 'selected'], false], '#FFFFFF', strokeMatchExpr()]);
   }
@@ -346,7 +351,7 @@ export function refreshSpacesLayer() {
   if (src) src.setData(fc);
   _openCoords = fc.features.filter((f) => f.properties.kind === 'open').map((f) => f.geometry.coordinates);
   updateBeacon();
-  applyLadderPaint(isFindActive());
+  applyLadderPaint(isFindActive(), fc.features.length);
   if (state.selectedId) highlightSelected();
   updateCounts(visible);
   return visible;
@@ -474,9 +479,13 @@ function _prefersReducedMotion() {
 }
 
 let _fitTimer = null;
+// Frames the matches. A large set frames too (it used to leave the map where it was above 400):
+// from 50 matches, the outermost 2 % on each side are left out, so one space far away does not
+// zoom the map out to the whole world.
+const _pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * p)]; };
 export function fitToMatches(matches) {
-  matches = matches.filter((s) => !isNetwork(s)); // a network's point is its area's centre, not a place
-  if (!matches.length || matches.length > 400) return;
+  matches = matches.filter((s) => !isNetwork(s) && s.coordinates); // a network's point is its area's centre, not a place
+  if (!matches.length) return;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (matches.length === 1) {
     map.flyTo({ center: [matches[0].coordinates.lon, matches[0].coordinates.lat], zoom: 13, animate: !reduce });
@@ -485,8 +494,9 @@ export function fitToMatches(matches) {
   const lons = matches.map((s) => s.coordinates?.lon).filter((v) => typeof v === 'number');
   const lats = matches.map((s) => s.coordinates?.lat).filter((v) => typeof v === 'number');
   if (lons.length < 2) return;
+  const trim = lons.length >= 50 ? 0.02 : 0;
   map.fitBounds(
-    [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+    [[_pct(lons, trim), _pct(lats, trim)], [_pct(lons, 1 - trim), _pct(lats, 1 - trim)]],
     { padding: 80, maxZoom: 11, animate: !reduce }
   );
 }

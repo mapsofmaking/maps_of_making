@@ -11,7 +11,7 @@
 //
 // Bump CACHE when the precache list changes; activate drops the older caches.
 // web/test/sw.test.js checks that every module in web/js is precached.
-const CACHE = 'mom-shell-v1';
+const CACHE = 'mom-shell-v2';
 const DATA = '/data/spaces.geojson';
 const PAGE = '/'; // the page is cached under one key, whatever its query (?space=, ?embed=…)
 const VENDOR = [
@@ -22,17 +22,23 @@ const SHELL = [
   PAGE,
   '/app.js',
   '/js/add-space.js',
+  '/js/capabilities.js',
+  '/js/capability-vocab.js',
   '/js/data.js',
   '/js/detail.js',
   '/js/dom.js',
   '/js/drawers.js',
   '/js/embed.js',
+  '/js/favourites.js',
   '/js/filter.js',
   '/js/find.js',
   '/js/freshness.js',
+  '/js/fuzzy.js',
   '/js/globe.js',
+  '/js/icons.js',
   '/js/labels.js',
   '/js/map.js',
+  '/js/places.js',
   '/js/state.js',
   '/fonts/fonts.css',
   '/fonts/inter-tight-latin.woff2',
