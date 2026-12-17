@@ -191,8 +191,10 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
 
     // Auto-refresh: poll heartbeat last-run timestamp every 60s.
     // When a new cycle completes, soft-reload GeoJSON without touching map pan/zoom.
-    let _lastKnownRun = null;
-    setInterval(async () => {
+    // Not while the tab is hidden (nobody is looking, and a phone keeps its battery): a tick
+    // skipped then runs as soon as the tab is shown again.
+    let _lastKnownRun = null, _missedPoll = false;
+    const pollData = async () => {
       try {
         const r = await fetch('/api/heartbeat/last-run');
         if (!r.ok) return;
@@ -210,7 +212,14 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
         renderDetail();
         updateCounts();
       } catch (_) {}
+    };
+    setInterval(() => {
+      if (document.hidden) { _missedPoll = true; return; }
+      pollData();
     }, 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && _missedPoll) { _missedPoll = false; pollData(); }
+    });
   } catch (e) {
     console.error(e);
     // The message goes in as text: an error can carry a server's words.
