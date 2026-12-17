@@ -27,6 +27,13 @@ test('every precached path exists in web/', () => {
   }
 });
 
+test('the data files are served network-first, the index and the detail file included', () => {
+  for (const p of ['/data/spaces.index.json', '/data/spaces.detail.json', '/data/spaces.geojson']) {
+    assert.ok(sw.includes("'" + p + "'"), p + ' is not in sw.js');
+  }
+  assert.match(sw, /DATA_FILES\.includes\(url\.pathname\)/);
+});
+
 test('the vendor files are the ones the page pins', () => {
   for (const u of listOf('VENDOR')) assert.ok(html.includes('"' + u + '"'), u + ' is not in maps-of-making.html');
 });
