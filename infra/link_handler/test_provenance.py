@@ -1,0 +1,76 @@
+"""Listed or registered, and test data (provenance.py)."""
+from __future__ import annotations
+
+import pytest
+
+from provenance import apply_provenance, listing_networks, provenance_of, why_test
+
+V = "urn:mak:network/vow"
+
+
+@pytest.mark.parametrize("source, memberships, expected", [
+    ("scraped-vow", [V], ["vow"]),
+    ("scraped-fabTafel", ["urn:mak:network/fabtafel", "urn:mak:network/vulca"], ["fabtafel"]),
+    ("spaceapi-directory", ["urn:mak:network/spaceapi"], ["spaceapi"]),
+    ("fabnet-world", [], ["fabnet"]),           # no membership to match: the tag read as a slug
+    ("scraped-rff", ["urn:mak:network/vow"], ["rff"]),
+])
+def test_a_seeders_tag_names_the_network_that_listed_the_space(source, memberships, expected):
+    assert listing_networks(source, memberships) == expected
+
+
+def test_listed_by_a_network():
+    assert provenance_of({"source": "scraped-vow", "network_memberships": [V]}) == {"registered": False, "via": "list", "listed_by": ["vow"]}
+
+
+def test_registered_through_a_pod_or_by_address():
+    pod = {"source": "self-registered", "endpoint_url": "https://lab.pod.mapsofmaking.org/space.ttl"}
+    url = {"source": "self-registered", "endpoint_url": "https://status.example.de/spaceapi.json"}
+    assert provenance_of(pod) == {"registered": True, "via": "pod", "listed_by": []}
+    assert provenance_of(url) == {"registered": True, "via": "url", "listed_by": []}
+    # the accounts table, when there is one, settles it over the address
+    assert provenance_of(url, in_pod=True)["via"] == "pod"
+    assert provenance_of(pod, in_pod=False)["via"] == "url"
+
+
+def test_the_canary_and_the_unknown():
+    assert provenance_of({"source": "canary"})["via"] == "canary"
+    assert provenance_of({"source": None, "network_memberships": [V]}) == {"registered": False, "via": "unknown", "listed_by": ["vow"]}
+
+
+@pytest.mark.parametrize("props", [
+    {"id": "mother-sands", "source": "canary"},
+    {"id": "mother-sand", "source": "self-registered", "network_memberships": ["urn:mak:network/canary"]},
+    {"id": "network_test-mom-orga", "source": "self-registered", "name": "test-mom-orga"},
+    {"id": "donerkebab-test", "source": "self-registered", "name": "Donerkebab(test)"},
+    {"id": "x", "source": "self-registered", "name": "Test Lab"},
+    {"id": "weld-done", "source": "self-registered", "website": "https://welddone.example/"},
+    {"id": "m", "source": "scraped-fabnet", "website": "https://mothersands.example.org"},
+    {"id": "listed-by-hand"},
+])
+def test_test_entries_are_found(props):
+    explicit = ["listed-by-hand"]
+    assert why_test(props, explicit)
+
+
+@pytest.mark.parametrize("props", [
+    {"id": "openfab", "source": "self-registered", "name": "OpenFab", "website": "https://openfab.be/"},
+    {"id": "fablab-testelt", "source": "scraped-fabnet", "name": "FabLab Testelt"},
+    {"id": "attest-lab", "source": "self-registered", "name": "Attestation Lab"},
+    {"id": "greatest", "source": "scraped-vow", "name": "The Test Kitchen"},  # a list holds real spaces: a word is not enough
+    {"id": "n", "source": "self-registered", "website": "https://example-makers.org/"},
+])
+def test_real_spaces_are_not_flagged(props):
+    assert why_test(props) is None
+
+
+def test_apply_sets_provenance_everywhere_and_test_only_where_true():
+    features = [
+        {"properties": {"id": "a", "source": "scraped-vow", "network_memberships": [V]}},
+        {"properties": {"id": "b", "source": "self-registered", "endpoint_url": "https://b.pod.mapsofmaking.org/space.ttl"}},
+        {"properties": {"id": "mother-sands", "source": "canary"}},
+    ]
+    counts = apply_provenance(features, accounts={"b": {"root": "https://b.pod.mapsofmaking.org/"}})
+    assert counts == {"registered": 1, "listed": 2, "test": 1}
+    assert [f["properties"]["provenance"]["via"] for f in features] == ["list", "pod", "canary"]
+    assert "test" not in features[0]["properties"] and features[2]["properties"]["test"] is True
