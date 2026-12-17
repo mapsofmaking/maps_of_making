@@ -1,8 +1,14 @@
 // The globe view's pure parts: where the camera opens, when it descends from space, and when a
 // bounding box means something. No DOM and no MapLibre here, so node --test can run it.
 
+// The camera's tilt everywhere the map sets one (degrees from looking straight down: 0 is straight
+// down, MapLibre allows up to 85). The overview, the landing view, the ?lat/?lon view and Near me all
+// use this one value, so tune it here. It was 20 to 22 until 0.3.1; a lower value looks down more
+// directly and keeps the dots round, at the cost of some parallax when the planet turns.
+export const CAMERA_PITCH = 8;
+
 export const GLOBE_CENTER = [10, 28];   // Europe and Africa face the viewer; lat 28 (not 35) keeps the planet near the screen's middle
-export const GLOBE_PITCH = 22;          // a little tilt: parallax when the planet turns
+export const GLOBE_PITCH = CAMERA_PITCH;
 export const GLOBE_MIN_ZOOM = 1;
 export const GLOBE_MAX_ZOOM = 1.6;
 // Below this zoom the whole planet is in view and a bounding box says nothing.
@@ -39,7 +45,7 @@ export const REGIONS = {
   asia:          { center: [90, 35],    span: 70 },
 };
 export const LANDING_CENTER = REGIONS.europe.center;
-export const LANDING_PITCH = 20;
+export const LANDING_PITCH = CAMERA_PITCH;
 const LANDING_MIN_ZOOM = 2.5, LANDING_MAX_ZOOM = 5;
 const SOUTH_AMERICA = /^America\/(Argentina|Sao_Paulo|Santiago|Lima|Bogota|Caracas|La_Paz|Montevideo|Asuncion|Guayaquil|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Porto_Velho|Rio_Branco|Boa_Vista|Campo_Grande|Araguaina|Maceio|Noronha|Santarem|Cayenne|Paramaribo|Guyana|Punta_Arenas|Buenos_Aires|Cordoba|Mendoza|Catamarca|Jujuy|Rosario)/;
 const WEST_ASIA = /^(Asia\/(Dubai|Riyadh|Tehran|Baghdad|Jerusalem|Tel_Aviv|Beirut|Amman|Damascus|Kuwait|Qatar|Bahrain|Muscat|Aden|Tbilisi|Yerevan|Baku|Nicosia|Famagusta|Gaza|Hebron)|Europe\/Istanbul)$/;

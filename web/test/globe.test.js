@@ -1,7 +1,7 @@
 // node --test: the globe view's camera and edge-case rules (web/js/globe.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewZoom, overviewCamera, landingZoom, landingCamera, LANDING_CENTER, regionForTimeZone, REGIONS, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM } from '../js/globe.js';
+import { overviewZoom, overviewCamera, landingZoom, landingCamera, LANDING_CENTER, regionForTimeZone, REGIONS, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM, CAMERA_PITCH } from '../js/globe.js';
 
 test('the overview zoom fits the planet on a phone and a desktop', () => {
   assert.equal(overviewZoom(1440, 900), GLOBE_MAX_ZOOM);
@@ -14,7 +14,7 @@ test('the overview zoom fits the planet on a phone and a desktop', () => {
 test('the overview camera looks at Europe with a tilt', () => {
   const c = overviewCamera(1440, 900);
   assert.deepEqual(c.center, [10, 28]);
-  assert.ok(c.pitch >= 20 && c.pitch <= 25);
+  assert.equal(c.pitch, CAMERA_PITCH);
 });
 
 test('a place or a filter in the address means no descent', () => {
@@ -49,7 +49,7 @@ test('the landing view is low orbit over Europe, the same slice on every screen'
   assert.equal(landingZoom(0, 0), 4);
   const c = landingCamera(1440, 900, 'Europe/Brussels');
   assert.deepEqual(c.center, LANDING_CENTER);
-  assert.ok(c.zoom > 3 && c.zoom <= 5 && c.pitch > 0);
+  assert.ok(c.zoom > 3 && c.zoom <= 5 && c.pitch === CAMERA_PITCH);
 });
 
 test('the landing region comes from the browser time zone', () => {
