@@ -2,7 +2,7 @@
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
 import { lastActivity, silentFor, timeAgo } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, REGISTER_INVITE, leftDirectoryPhrase } from './labels.js';
+import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, leftDirectoryPhrase } from './labels.js';
 import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
 import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
@@ -375,10 +375,11 @@ export function renderDetail() {
     const names = listedByNames(s.provenance, state.networks, (iri) => state.networksByUri.get(iri));
     const note = (text) => el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [text]);
     body.appendChild(el('div', { class: 'sp-section sp-listed' }, [
-      el('div', { class: 'sp-section-label' }, [listedByPhrase(names)]),
-      note(REGISTER_INVITE),
+      el('div', { class: 'sp-section-label' }, [listedByPhrase(names, s.provenance.listed_by)]),
+      note(registerInvite(s.provenance.listed_by)),
       s.directory_left_at ? note(leftDirectoryPhrase(s.directory_left_at, document.documentElement.lang)) : null,
-      el('button', { class: 'btn', type: 'button', style: { marginTop: '10px' }, onclick: () => setDrawer('addurl') }, ['Register this space →']),
+      // A plain link to home's onboarding (same tab), not the Add your space drawer.
+      el('a', { class: 'btn', href: registerHref(s.id), style: { marginTop: '10px', display: 'inline-block', textDecoration: 'none' } }, ['Register this space →']),
     ]));
   }
 

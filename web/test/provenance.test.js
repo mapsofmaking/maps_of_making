@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { networkSlug, networkDisplayName, listedByNames, isListedOnly } from '../js/provenance.js';
-import { listedByPhrase, leftDirectoryPhrase } from '../js/labels.js';
+import { listedByPhrase, leftDirectoryPhrase, registerInvite, registerHref, REGISTER_INVITE } from '../js/labels.js';
 
 const registry = {
   vow: { iri: 'urn:mak:network/vow', name: 'Vlaamse Open Werkplaatsen', registered: false, listed: true },
@@ -53,4 +53,20 @@ test('listedByPhrase', () => {
 test('leftDirectoryPhrase', () => {
   assert.match(leftDirectoryPhrase('2026-12-01T04:30:00Z', 'en'), /^No longer in the SpaceAPI directory since .*2026/);
   assert.equal(leftDirectoryPhrase('garbage'), 'No longer in the SpaceAPI directory.');
+});
+
+test('a space SpaceAPI lists is not "not yet registered": it is offered a Solid pod', () => {
+  assert.equal(listedByPhrase(['SpaceAPI'], ['spaceapi']), 'Listed by SpaceAPI');
+  assert.equal(listedByPhrase([], ['spaceapi']), 'Listed');
+  assert.equal(registerInvite(['spaceapi']), 'Register this space with a Solid pod.');
+  // every other source keeps today's words
+  assert.equal(listedByPhrase(['Verbund Offener Werkstätten'], ['vow']), 'Listed by Verbund Offener Werkstätten, not yet registered');
+  assert.equal(registerInvite(['vow']), REGISTER_INVITE);
+  assert.equal(registerInvite(undefined), REGISTER_INVITE);
+});
+
+test('Register this space links to home, with the space id', () => {
+  assert.equal(registerHref('hackerspace-gent'), 'https://home.mapsofmaking.org/?space=hackerspace-gent');
+  assert.equal(registerHref('a b&c'), 'https://home.mapsofmaking.org/?space=a%20b%26c');
+  assert.equal(registerHref(''), 'https://home.mapsofmaking.org/');
 });
