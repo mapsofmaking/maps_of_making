@@ -519,14 +519,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Seewiesstrasse 3",
-      "schema:postalCode": "",
-      "schema:addressLocality": "9403 Goldach",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "9403",
+      "schema:addressLocality": "Goldach",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 48.3096901,
-      "schema:longitude": 11.7463481
+      "schema:latitude": 47.4874327,
+      "schema:longitude": 9.4743498
     },
     "schema:url": "http://im-sandkasten.ch",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/atelier-im-sandkasten",
@@ -540,8 +540,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -1717,13 +1716,13 @@
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Halle Victor Hugo",
       "schema:postalCode": "",
-      "schema:addressLocality": "Room 201 & 203 (2nd Floor) , 60 Avenue Victor Hugo , L-1750 Luxemburg",
-      "schema:addressCountry": "DE"
+      "schema:addressLocality": "Luxembourg",
+      "schema:addressCountry": "LU"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 49.6112768,
+      "schema:longitude": 6.129799
     },
     "schema:url": "http://chaosstuff.lu",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/chaosstuff",
@@ -1735,8 +1734,8 @@
       "programming"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "city",
+    "mom:geolocationNote": "Address incomplete — showing city-level location",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -2655,14 +2654,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Lofererstr.12",
-      "schema:postalCode": "",
-      "schema:addressLocality": "5760 Saalfelden",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "5760",
+      "schema:addressLocality": "Saalfelden",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 47.4257319,
+      "schema:longitude": 12.8493932
     },
     "schema:url": "http://www.dolab.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/dolab",
@@ -2676,8 +2675,7 @@
       "digital-media"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -4272,14 +4270,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Kölldorf 38",
-      "schema:postalCode": "",
-      "schema:addressLocality": "8353 Kapfenstein",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "8353",
+      "schema:addressLocality": "Kapfenstein",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 46.8823646,
+      "schema:longitude": 15.9462326
     },
     "schema:url": "https://www.farmlab.at/",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/farmlab",
@@ -4293,8 +4291,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -4818,14 +4815,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Langackerweg 14",
-      "schema:postalCode": "",
-      "schema:addressLocality": "8253 Schaffhausen",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "8253",
+      "schema:addressLocality": "Schaffhausen",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 49.2525474,
-      "schema:longitude": 6.8043152
+      "schema:latitude": 47.7206082,
+      "schema:longitude": 8.6612647
     },
     "schema:url": "http://www.freizeitwerkstatt-sh.ch",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/fzwd",
@@ -4837,8 +4834,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -5162,13 +5158,13 @@
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "2o klm E.O. KATSIKA - KOUTSELIO",
       "schema:postalCode": "45521",
-      "schema:addressLocality": "Katsikas, Ioannina",
-      "schema:addressCountry": "DE"
+      "schema:addressLocality": "Katsikas",
+      "schema:addressCountry": "GR"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 39.6224094,
+      "schema:longitude": 20.885573
     },
     "schema:url": "http://www.habibi.works",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/habibi-works",
@@ -5179,8 +5175,8 @@
       "food"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "city",
+    "mom:geolocationNote": "Address incomplete — showing city-level location",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -6604,13 +6600,13 @@
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Jugendkulturhaus Dynamo",
       "schema:postalCode": "",
-      "schema:addressLocality": "Wasserwerkstrasse 21, 8006 Zürich",
-      "schema:addressCountry": "DE"
+      "schema:addressLocality": "Zürich",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 47.3744489,
+      "schema:longitude": 8.5410422
     },
     "schema:url": "http://www.dynamo.ch",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/jugendkulturhaus-dynamo",
@@ -6622,8 +6618,8 @@
       "digital-media"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "city",
+    "mom:geolocationNote": "Address incomplete — showing city-level location",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -7836,14 +7832,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Hubelhüsistrasse 8",
-      "schema:postalCode": "",
-      "schema:addressLocality": "3147 Mittelhäusern",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "3147",
+      "schema:addressLocality": "Mittelhäusern",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 46.8749585,
+      "schema:longitude": 7.3671983
     },
     "schema:url": "http://www.lesbricoleurs.ch/",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/les-bricoleurs",
@@ -7853,8 +7849,7 @@
       "digital-media"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -8252,14 +8247,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Schönbrunner Straße 125",
-      "schema:postalCode": "",
-      "schema:addressLocality": "1050 Wien",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "1050",
+      "schema:addressLocality": "Wien",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 47.7767011,
-      "schema:longitude": 12.7225516
+      "schema:latitude": 48.188289,
+      "schema:longitude": 16.3467442
     },
     "schema:url": "http://www.makeraustria.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/makeraustria",
@@ -8274,8 +8269,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -9508,12 +9502,12 @@
       "schema:streetAddress": "Quireinerstr. 20 C",
       "schema:postalCode": "39100",
       "schema:addressLocality": "Bozen",
-      "schema:addressCountry": "DE"
+      "schema:addressCountry": "IT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 52.3708764,
-      "schema:longitude": 14.4748245
+      "schema:latitude": 46.4976641,
+      "schema:longitude": 11.3444234
     },
     "schema:url": "http://www.manu.bz.it",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/manu-die-offene-werkstatt",
@@ -9526,8 +9520,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -9737,14 +9730,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Ulmenstrasse 5",
-      "schema:postalCode": "",
-      "schema:addressLocality": "9000 St.Gallen",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "9000",
+      "schema:addressLocality": "St. Gallen",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 49.4432077,
-      "schema:longitude": 11.0297723
+      "schema:latitude": 47.425618,
+      "schema:longitude": 9.3762397
     },
     "schema:url": "https://meter-sg.ch/",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/meter",
@@ -10483,14 +10476,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Heinleinstrasse",
-      "schema:postalCode": "",
-      "schema:addressLocality": "5222 Munderfing",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "5222",
+      "schema:addressLocality": "Munderfing",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 48.0694592,
+      "schema:longitude": 13.1845578
     },
     "schema:url": "http://www.netzwerkstatt.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/netzwerkstatt",
@@ -10504,8 +10497,7 @@
       "digital-media"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -11252,14 +11244,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Landscha 86",
-      "schema:postalCode": "",
-      "schema:addressLocality": "8160 Thannhausen",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "8160",
+      "schema:addressLocality": "Thannhausen",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 48.2829292,
-      "schema:longitude": 10.4682347
+      "schema:latitude": 47.2501737,
+      "schema:longitude": 15.6547508
     },
     "schema:url": "http://www.offene-werkstaette.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/offene-werkstaette-weiz-thannhausen",
@@ -11336,14 +11328,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Glockengasse 4c",
-      "schema:postalCode": "",
-      "schema:addressLocality": "5020 Salzburg",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "5020",
+      "schema:addressLocality": "Salzburg",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 50.6667428,
-      "schema:longitude": 8.0474914
+      "schema:latitude": 47.8045327,
+      "schema:longitude": 13.0507291
     },
     "schema:url": "http://www.ok-werkstatt.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/ok-werkstatt",
@@ -11353,8 +11345,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -12102,14 +12093,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Kreuzweg 4",
-      "schema:postalCode": "",
-      "schema:addressLocality": "4040 Linz",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "4040",
+      "schema:addressLocality": "Linz",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.3414241,
-      "schema:longitude": 13.7345255
+      "schema:latitude": 48.3196844,
+      "schema:longitude": 14.2733512
     },
     "schema:url": "http://www.raumwagen.info",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/raum-wagen",
@@ -12124,8 +12115,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -14223,14 +14213,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Unterlachenstrasse 5",
-      "schema:postalCode": "",
-      "schema:addressLocality": "6005 Luzern",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "6005",
+      "schema:addressLocality": "Luzern",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 52.4227805,
-      "schema:longitude": 13.0465795
+      "schema:latitude": 47.0429354,
+      "schema:longitude": 8.3138767
     },
     "schema:url": "http://www.tueftelwerk.ch",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/tueftelwerk",
@@ -14244,8 +14234,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -14255,14 +14244,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Eisengasse 8",
-      "schema:postalCode": "",
-      "schema:addressLocality": "6440 Ingenbohl",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "6440",
+      "schema:addressLocality": "Ingenbohl",
+      "schema:addressCountry": "CH"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1638175,
-      "schema:longitude": 10.4478313
+      "schema:latitude": 46.9947579,
+      "schema:longitude": 8.605311
     },
     "schema:url": "http://www.turbine-brunnen.ch",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/turbine",
@@ -14279,8 +14268,7 @@
       "digital-media"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "country",
-    "mom:geolocationNote": "Address incomplete — showing country-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -15462,14 +15450,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Kandlgasse 15/3-4",
-      "schema:postalCode": "",
-      "schema:addressLocality": "1070 Wien",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "1070",
+      "schema:addressLocality": "Wien",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 47.7767011,
-      "schema:longitude": 12.7225516
+      "schema:latitude": 48.2027708,
+      "schema:longitude": 16.3391116
     },
     "schema:url": "https://www.werkimpuls.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/werkimpuls",
@@ -15482,8 +15470,7 @@
       "metalworking"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -15580,14 +15567,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Stadlauer Straße 41a",
-      "schema:postalCode": "",
-      "schema:addressLocality": "1220 Wien",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "1220",
+      "schema:addressLocality": "Wien",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 47.7767011,
-      "schema:longitude": 12.7225516
+      "schema:latitude": 48.2327795,
+      "schema:longitude": 16.4565445
     },
     "schema:url": "http://www.werksalon.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/werksalon-co-making-space",
@@ -15597,8 +15584,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -15608,14 +15594,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Sand 7",
-      "schema:postalCode": "",
-      "schema:addressLocality": "4650 Lambach",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "4650",
+      "schema:addressLocality": "Lambach",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 51.1019515,
-      "schema:longitude": 7.5545974
+      "schema:latitude": 48.0946927,
+      "schema:longitude": 13.8713092
     },
     "schema:url": "https://www.werkschule.at/",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/werkschule-lambach",
@@ -15626,8 +15612,7 @@
       "textiles"
     ],
     "mom:source": "scraped-vow",
-    "mom:geolocationFidelity": "city",
-    "mom:geolocationNote": "Address incomplete — showing city-level location",
+    "mom:geolocationFidelity": "exact",
     "mom:operationalState": "seeded",
     "mom:memberOf": "urn:mak:network/vow"
   },
@@ -15864,14 +15849,14 @@
     "schema:address": {
       "@type": "schema:PostalAddress",
       "schema:streetAddress": "Höttingergasse 32",
-      "schema:postalCode": "",
-      "schema:addressLocality": "6020 Innsbruck",
-      "schema:addressCountry": "DE"
+      "schema:postalCode": "6020",
+      "schema:addressLocality": "Innsbruck",
+      "schema:addressCountry": "AT"
     },
     "schema:geo": {
       "@type": "schema:GeoCoordinates",
-      "schema:latitude": 47.2659775,
-      "schema:longitude": 11.3944414
+      "schema:latitude": 47.2654296,
+      "schema:longitude": 11.3927685
     },
     "schema:url": "http://www.werkstattcouch.at",
     "mom:profileUrl": "https://offene-werkstaetten.org/werkstatt/werkstattcouch",
