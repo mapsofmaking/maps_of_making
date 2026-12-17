@@ -430,6 +430,13 @@
   .legend h4 { margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px;
     text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
   .legend .row { display: flex; align-items: center; gap: 8px; }
+  /* A legend row is a toggle (js/legend.js): switched off, the dot goes hollow and the word is struck. */
+  .legend .legend-toggle { font: inherit; color: inherit; background: none; border: 0; padding: 2px 0;
+    margin: 0; cursor: pointer; text-align: left; }
+  .legend .legend-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .legend .legend-toggle[aria-pressed="false"] { opacity: 0.45; }
+  .legend .legend-toggle[aria-pressed="false"] [data-status] { text-decoration: line-through; }
+  .legend .legend-toggle[aria-pressed="false"] .pin-swatch { background: transparent; box-shadow: none; }
   /* Find opens over the legend's corner: the legend steps aside (to the drawer's right). */
   @media (min-width: 768px) { body.find-open .legend { transform: translateX(374px); } }
 
@@ -440,6 +447,11 @@
     overflow: hidden; text-overflow: ellipsis; }
   .offline-note[hidden] { display: none; }
   body.embed-mode .offline-note { top: 10px; }
+  /* Near me's message wraps: it is a sentence, not a stamp. */
+  .map-note { white-space: normal; text-align: center; max-width: min(420px, calc(100vw - 28px)); }
+  /* Near me: the visitor's own position, a black dot with a white ring (no ladder colour, so it is never read as a space). */
+  .you-are-here { width: 16px; height: 16px; border-radius: 50%; background: #111;
+    border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(255,255,255,0.35), 0 1px 4px rgba(0,0,0,0.4); }
 
 
   /* Empty / loading */
@@ -733,9 +745,10 @@
 <!-- Legend -->
 <div class="legend" aria-label="Pin legend">
   <h4>Legend <span id="legend-zoom" style="font-weight:400;color:var(--muted);margin-left:6px;">z—</span></h4>
-  <div class="row"><span class="pin-swatch seeded"></span><span data-status="seeded">Unclaimed</span></div>
-  <div class="row"><span class="pin-swatch confirmed"></span><span data-status="confirmed">Claimed</span></div>
-  <div class="row"><span class="pin-swatch open"></span><span data-status="open">Open now</span></div>
+  <!-- Each row is a toggle: a filter by activity (js/legend.js), Find's own status filter. -->
+  <button type="button" class="row legend-toggle" data-legend-row="seeded" aria-pressed="true"><span class="pin-swatch seeded"></span><span data-status="seeded">Unclaimed</span></button>
+  <button type="button" class="row legend-toggle" data-legend-row="confirmed" aria-pressed="true"><span class="pin-swatch confirmed"></span><span data-status="confirmed">Claimed</span></button>
+  <button type="button" class="row legend-toggle" data-legend-row="open" aria-pressed="true"><span class="pin-swatch open"></span><span data-status="open">Open now</span></button>
 </div>
 
 <!-- Bot teaser -->
@@ -774,6 +787,8 @@
 
 <!-- Offline notice (js/data.js) -->
 <div class="offline-note" id="offline-note" role="status" hidden></div>
+<!-- A short message from Near me (app.js showNote) -->
+<div class="offline-note map-note" id="map-note" role="status" aria-live="polite" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
 <script type="module" src="app.js"></script>

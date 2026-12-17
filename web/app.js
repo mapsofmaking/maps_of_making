@@ -12,10 +12,31 @@ import { state, IS_EMBED, isFindActive } from './js/state.js';
 import { loadData, fetchData, ingestGeoJSON, setIndexReloader } from './js/data.js';
 import { map, initMap, refreshSpacesLayer, highlightSelected, flyToOverview } from './js/map.js';
 import { setDrawer, closeDrawer, toggleDrawer } from './js/drawers.js';
-import { buildFilterChips, updateCounts, wireFind, handleFindKeys } from './js/find.js';
+import { buildFilterChips, updateCounts, wireFind, wireLegend, handleFindKeys } from './js/find.js';
 import { renderDetail } from './js/detail.js';
 import { applyUrlParams, renderPresetPreview } from './js/embed.js';
 import { initAddUrl } from './js/add-space.js';
+import { locate, nearMeCamera, NEAR_ME_MESSAGES } from './js/near-me.js';
+
+// ───────────────────────────── Near me: the dot and the message
+let _youAreHere = null;
+function showYouAreHere(coords) {
+  const lngLat = [coords.longitude, coords.latitude];
+  if (!_youAreHere) {
+    const dot = el('div', { class: 'you-are-here', role: 'img', 'aria-label': 'You are here', title: 'You are here' });
+    _youAreHere = new maplibregl.Marker({ element: dot });
+  }
+  _youAreHere.setLngLat(lngLat).addTo(map);
+}
+let _noteTimer = null;
+function showNote(text) {
+  const n = $('#map-note');
+  if (!n) return;
+  n.textContent = text;
+  n.hidden = false;
+  clearTimeout(_noteTimer);
+  _noteTimer = setTimeout(() => { n.hidden = true; }, 6000);
+}
 
 // ───────────────────────────── UI wiring
 function wireUI() {
@@ -47,60 +68,27 @@ function wireUI() {
   });
   $('#btn-addurl').addEventListener('click', () => toggleDrawer('addurl'));
   $('#btn-bot').addEventListener('click', () => toggleDrawer('bot'));
-  // Near me (AC5b)
-  $('#btn-nearme').addEventListener('click', function nearMeClick() {
-    if (!navigator.geolocation) {
-      console.warn('[near-me] geolocation API unavailable');
-      return;
-    }
-    const btn = $('#btn-nearme');
-    const original = btn.innerHTML;
-    btn.innerHTML = '<span aria-hidden="true">⏳</span> <span class="label">Locating…</span>';
-    btn.disabled = true;
-
-    function onSuccess(pos) {
-      btn.innerHTML = original;
-      btn.disabled = false;
-      map.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 12 });
-    }
-    function onError(err) {
-      btn.innerHTML = original;
-      btn.disabled = false;
-      if (err.code === 1) {
-        console.warn('[near-me] geolocation permission denied');
-      } else if (err.code === 3) {
-        console.warn('[near-me] geolocation timeout (15s exceeded)');
-      } else {
-        console.warn('[near-me] geolocation error', err.code, err.message);
+  // Near me (AC5b): js/near-me.js asks for the position; here the button, the camera, the dot, the message.
+  const nearBtn = $('#btn-nearme');
+  const nearLabel = nearBtn.innerHTML;
+  nearBtn.addEventListener('click', function nearMeClick() {
+    if (nearBtn.disabled) return;
+    nearBtn.innerHTML = '<span aria-hidden="true">⏳</span> <span class="label">Locating…</span>';
+    nearBtn.disabled = true;
+    nearBtn.setAttribute('aria-busy', 'true');
+    // Called in the click itself: the browser's prompt needs the user's gesture.
+    locate(navigator.geolocation, (outcome, coords) => {
+      nearBtn.innerHTML = nearLabel;
+      nearBtn.disabled = false;
+      nearBtn.removeAttribute('aria-busy');
+      if (outcome === 'ok' && coords) {
+        showYouAreHere(coords);
+        map.flyTo({ ...nearMeCamera(coords), essential: true });
+        return;
       }
-    }
-
-    // Use Permissions API first on browsers that support it (Android Chrome 88+)
-    // This ensures the permission prompt fires in the same user-gesture tick.
-    if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions.query({ name: 'geolocation' }).then(function(result) {
-        console.log('[near-me] permission state:', result.state);
-        // 'granted', 'prompt', or 'denied'
-        if (result.state === 'denied') {
-          onError({ code: 1, message: 'Permission denied' });
-        } else if (result.state === 'prompt') {
-          // State is 'prompt' — show dialog with getCurrentPosition
-          navigator.geolocation.getCurrentPosition(onSuccess, onError,
-            { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-        } else {
-          // State is 'granted' — proceed directly
-          navigator.geolocation.getCurrentPosition(onSuccess, onError,
-            { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-        }
-      }).catch(function() {
-        // Permissions API failed — fall back to direct call
-        navigator.geolocation.getCurrentPosition(onSuccess, onError,
-          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-      });
-    } else {
-      navigator.geolocation.getCurrentPosition(onSuccess, onError,
-        { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-    }
+      console.warn('[near-me]', outcome);
+      showNote(NEAR_ME_MESSAGES[outcome] || NEAR_ME_MESSAGES.unavailable);
+    });
   });
   $$('[data-close]').forEach((b) => b.addEventListener('click', () => closeDrawer(b.dataset.close)));
 
@@ -113,6 +101,8 @@ function wireUI() {
 
   // Find: the results list, the search box, Reset
   wireFind();
+  // The legend's rows: show or hide each activity state (js/legend.js)
+  wireLegend();
 
   // Preset name → re-render code
   $('#preset-name').addEventListener('input', renderPresetPreview);
