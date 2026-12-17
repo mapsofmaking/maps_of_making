@@ -5,9 +5,9 @@
 <title>Maps of Making</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="preconnect" href="https://tiles.openfreemap.org" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+<!-- Fonts are served from here (fonts/fonts.css), not from Google: no visitor's address goes to a third party. -->
+<link rel="preload" href="fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link href="fonts/fonts.css" rel="stylesheet" />
 <!-- Pinned with SRI: a new unpkg release can no longer change the map without a deploy. To upgrade,
      bump the version in both tags and recompute: curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A -->
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous" />
@@ -16,12 +16,6 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <style>
-  @font-face {
-    font-family: 'Special Elite';
-    src: url('fonts/SpecialElite-Regular.woff2') format('woff2');
-    font-display: swap;
-  }
-
   :root {
     --paper: #f7f2e7;
     --paper-2: #efe9d9;
@@ -136,7 +130,7 @@
   /* Pins — riso sticker style */
   .pin-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--rule);
     display: inline-block; box-shadow: 2px 2px 0 var(--ink); flex-shrink: 0; position: relative; }
-  .pin-swatch.seeded { background: #555560; } /* = LADDER.depth.seeded in app.js, the colour the map draws */
+  .pin-swatch.seeded { background: #555560; } /* = LADDER.seeded in js/map.js, the colour the map draws */
   .pin-swatch.confirmed { background: #378ADD; }
   .pin-swatch.open { background: #5DCAA5; }
   .pin-swatch.shut { background: #1D9E75; }
@@ -160,7 +154,7 @@
   .status-label.dead { color: #444; border-color: #444; background: #e8e8e8; }
   .status-label.broken { color: var(--accent); border-color: var(--accent); }
 
-  /* Story 5.0: map markers are now GL circle/symbol layers (web/app.js), not DOM SVG.
+  /* Story 5.0: map markers are now GL circle/symbol layers (web/js/map.js), not DOM SVG.
      The retired .map-marker / .marker-* rules lived here — including the black-dot
      `shut` bug. The ladder now lives in the GL paint expressions. */
   @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
@@ -357,6 +351,14 @@
   .legend .row { display: flex; align-items: center; gap: 8px; }
   /* Find opens over the legend's corner: the legend steps aside (to the drawer's right). */
   @media (min-width: 768px) { body.find-open .legend { transform: translateX(374px); } }
+
+  /* Offline: the service worker served the last saved data; say how old it is. */
+  .offline-note { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 19;
+    max-width: calc(100vw - 28px); background: var(--drawer-bg); border: 1.5px solid var(--rule);
+    box-shadow: var(--shadow); padding: 6px 12px; font-size: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .offline-note[hidden] { display: none; }
+  body.embed-mode .offline-note { top: 10px; }
 
 
   /* Empty / loading */
@@ -679,9 +681,10 @@
   </div>
 </div>
 
-<!-- Tweaks panel -->
+<!-- Offline notice (js/data.js) -->
+<div class="offline-note" id="offline-note" role="status" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

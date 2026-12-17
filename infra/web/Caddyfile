@@ -148,8 +148,16 @@
 	# spaces.index.json and spaces.detail.json each time it rebuilds them, so the
 	# 4.8 MB list is compressed once, not on every request. A file with no copy
 	# is compressed on the fly by `encode` above, as before.
+	# Fonts and self-hosted vendor files never change at their URL (a changed
+	# file gets a new name); images change rarely. Everything else, the page,
+	# app.js, js/*, sw.js and /data/*, revalidates as before.
 	handle {
-		header Cache-Control "no-cache"
+		@immutable path /fonts/* /vendor/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		@images path *.png *.jpg *.svg *.webp *.ico
+		header @images Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+		@revalidate not path /fonts/* /vendor/* *.png *.jpg *.svg *.webp *.ico
+		header @revalidate Cache-Control "no-cache"
 		file_server {
 			index maps-of-making.html index.html
 			precompressed zstd br gzip

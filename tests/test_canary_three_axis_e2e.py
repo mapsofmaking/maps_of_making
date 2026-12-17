@@ -10,6 +10,9 @@ subprocess. No mocked integration boundaries.
 
 Run:
   pytest tests/test_canary_three_axis_e2e.py -v -m live_integration
+
+test_browser_rules_match_shared_cases needs no stack: it checks the Python mirror of the
+browser's rules against the cases web/test/freshness.test.js runs too.
 """
 from __future__ import annotations
 
@@ -49,31 +52,56 @@ COMPRESSED_THRESHOLDS = {
 }
 
 
-# ── Browser-equivalent axis-compute logic — kept tight; mirrors web/app.js ───
-def _age_minutes(iso: str | None) -> float | None:
-    if not iso:
-        return None
+# ── Browser-equivalent axis-compute logic — mirrors web/js/freshness.js ─────
+# Both run the cases in web/test/fixtures/freshness-cases.json (here:
+# test_browser_rules_match_shared_cases; in the browser's code: web/test/freshness.test.js),
+# so a rule changed on one side and not the other fails a test.
+FRESHNESS_CASES = REPO_ROOT / "web" / "test" / "fixtures" / "freshness-cases.json"
+
+
+def _iso_ms(iso: str) -> float | None:
+    """An ISO timestamp as epoch ms; one without a zone is UTC (JS: iso + 'Z')."""
     s = iso if iso.endswith("Z") else iso + "Z"
     try:
         t = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return (datetime.now(timezone.utc) - t).total_seconds() / 60.0
+    return t.timestamp() * 1000.0
 
 
-def _age_days(iso: str | None) -> float | None:
-    m = _age_minutes(iso)
-    return None if m is None else m / 1440.0
+def _now_ms(now: datetime | None) -> float:
+    return (now or datetime.now(timezone.utc)).timestamp() * 1000.0
 
 
-def compute_axis_a(props: dict, thresholds: dict) -> str:
+def _age_minutes(iso: str | None, now: datetime | None = None) -> float | None:
+    if not iso:
+        return None
+    t = _iso_ms(iso)
+    return None if t is None else (_now_ms(now) - t) / 60000.0
+
+
+def _last_activity(props: dict) -> float | None:
+    """updated_at as epoch ms: an epoch in seconds (number or string) or an ISO timestamp."""
+    v = props.get("updated_at")
+    if v is None:
+        return None
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        n = None
+    if n is not None and n > 1e8:
+        return n * 1000.0
+    return _iso_ms(str(v))
+
+
+def compute_axis_a(props: dict, thresholds: dict, now: datetime | None = None) -> str:
     if props.get("last_fetch_status") == "unreachable":
         return "broken"
     obs = props.get("observed_at")
     if not obs:
         return "broken"
     t = thresholds["endpoint_health"]
-    age = _age_minutes(obs)
+    age = _age_minutes(obs, now)
     if age is None:
         return "broken"
     if age >= t["broken_minutes_threshold"]:
@@ -85,13 +113,14 @@ def compute_axis_a(props: dict, thresholds: dict) -> str:
     return "fresh"
 
 
-def compute_axis_b(props: dict, thresholds: dict) -> str:
-    if not props.get("updated_at"):
+def compute_axis_b(props: dict, thresholds: dict, now: datetime | None = None) -> str:
+    # A feature's own thresholds (a canary in demo mode) beat the file's.
+    override = (props.get("thresholds_override") or {}).get("operational_state")
+    t = override or thresholds["operational_state"]
+    last = _last_activity(props)
+    if last is None:
         return "dead"
-    age = _age_days(props["updated_at"])
-    if age is None:
-        return "dead"
-    t = thresholds["operational_state"]
+    age = (_now_ms(now) - last) / 86400000.0
     if age >= t["dead_days_threshold"]:
         return "dead"
     if age >= t["zombie_days_threshold"]:
@@ -102,7 +131,43 @@ def compute_axis_b(props: dict, thresholds: dict) -> str:
 
 
 def compute_axis_c(props: dict) -> str:
-    return "open" if props.get("open_now") is True else "not-open"
+    if props.get("open_now") is None:
+        return "opt-out"
+    return "open" if props.get("open_now") is True else "shut"
+
+
+def compute_marker(props: dict, thresholds: dict, now: datetime | None = None) -> str:
+    """The pin: silence (B) beats a broken endpoint (A), which beats open/shut (C)."""
+    b = compute_axis_b(props, thresholds, now)
+    dated = _last_activity(props) is not None
+    if dated and b in ("dead", "zombie", "aging"):
+        return b
+    if compute_axis_a(props, thresholds, now) == "broken" and props.get("observed_at"):
+        return "broken"
+    c = compute_axis_c(props)
+    if c in ("open", "shut"):
+        return c
+    if dated or props.get("observed_at"):
+        return "confirmed"
+    return "seeded"
+
+
+_SHARED = json.loads(FRESHNESS_CASES.read_text())
+
+
+@pytest.mark.parametrize("case", _SHARED["cases"], ids=[c["name"] for c in _SHARED["cases"]])
+def test_browser_rules_match_shared_cases(case):
+    """The mirror above gives what web/js/freshness.js gives, case by case. No Oxigraph needed."""
+    now = datetime.fromisoformat(_SHARED["now"].replace("Z", "+00:00"))
+    th = _SHARED["thresholds"]
+    s = case["space"]
+    got = {
+        "a": compute_axis_a(s, th, now),
+        "b": compute_axis_b(s, th, now),
+        "c": compute_axis_c(s),
+        "marker": compute_marker(s, th, now),
+    }
+    assert got == case["expect"]
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -361,7 +426,7 @@ def test_axis_c_flips_independently_on_open_now_change(oxigraph_required, clean_
     # Flip closed (re-seed with open_now=false)
     _seed_space(updated_at_iso=now, open_now=False, last_open_change="1700000002")
     props_closed, _ = _materialize_feature()
-    assert compute_axis_c(props_closed) == "not-open"
+    assert compute_axis_c(props_closed) == "shut"
     assert compute_axis_a(props_closed, COMPRESSED_THRESHOLDS) == a_open, \
         "Axis A must not move when only open_now flips"
     assert compute_axis_b(props_closed, COMPRESSED_THRESHOLDS) == b_open, \

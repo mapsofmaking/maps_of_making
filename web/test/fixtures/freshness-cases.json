@@ -1,0 +1,323 @@
+{
+  "_about": "Freshness rules shared by web/js/freshness.js (web/test/freshness.test.js) and the Python mirror in tests/test_canary_three_axis_e2e.py. Each case: a space's raw tokens, read at `now`, against `thresholds` (production values), and the axes and marker it must give. Edit a rule in one place and both suites tell you.",
+  "now": "2026-06-01T12:00:00Z",
+  "thresholds": {
+    "endpoint_health": {
+      "unresponsive_minutes_threshold": 10,
+      "warning_minutes_threshold": 30,
+      "broken_minutes_threshold": 60
+    },
+    "operational_state": {
+      "aging_days_threshold": 180,
+      "zombie_days_threshold": 365,
+      "dead_days_threshold": 730
+    }
+  },
+  "cases": [
+    {
+      "name": "never observed, never updated: a seeded pin",
+      "space": {},
+      "expect": {
+        "a": "broken",
+        "b": "dead",
+        "c": "opt-out",
+        "marker": "seeded"
+      }
+    },
+    {
+      "name": "observed 5 min ago, updated 10 days ago: claimed",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "last_fetch_status": "ok"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "observed exactly 10 min ago: unresponsive (thresholds are inclusive)",
+      "space": {
+        "observed_at": "2026-06-01T11:50:00Z",
+        "updated_at": "2026-05-22T12:00:00Z"
+      },
+      "expect": {
+        "a": "unresponsive",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "observed 45 min ago: warning, still claimed",
+      "space": {
+        "observed_at": "2026-06-01T11:15:00Z",
+        "updated_at": "2026-05-22T12:00:00Z"
+      },
+      "expect": {
+        "a": "warning",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "observed 2 h ago: broken",
+      "space": {
+        "observed_at": "2026-06-01T10:00:00Z",
+        "updated_at": "2026-05-22T12:00:00Z"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "broken"
+      }
+    },
+    {
+      "name": "last fetch unreachable: broken however recent",
+      "space": {
+        "observed_at": "2026-06-01T11:59:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "last_fetch_status": "unreachable"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "broken"
+      }
+    },
+    {
+      "name": "reports open: open now",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "open_now": true
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "open",
+        "marker": "open"
+      }
+    },
+    {
+      "name": "reports closed: closed now",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "open_now": false
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "shut",
+        "marker": "shut"
+      }
+    },
+    {
+      "name": "open_now null: no claim either way",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "open_now": null
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "broken beats open: an unreachable endpoint cannot be trusted",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2026-05-22T12:00:00Z",
+        "open_now": true,
+        "last_fetch_status": "unreachable"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "confirmed",
+        "c": "open",
+        "marker": "broken"
+      }
+    },
+    {
+      "name": "updated 200 days ago: going quiet, louder than open",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2025-11-13T12:00:00Z",
+        "open_now": true
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "aging",
+        "c": "open",
+        "marker": "aging"
+      }
+    },
+    {
+      "name": "updated 400 days ago: quiet",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2025-04-27T12:00:00Z"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "zombie",
+        "c": "opt-out",
+        "marker": "zombie"
+      }
+    },
+    {
+      "name": "updated 800 days ago: silent",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2024-03-23T12:00:00Z"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "dead",
+        "c": "opt-out",
+        "marker": "dead"
+      }
+    },
+    {
+      "name": "silence beats broken",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "2025-11-13T12:00:00Z",
+        "last_fetch_status": "unreachable"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "aging",
+        "c": "opt-out",
+        "marker": "aging"
+      }
+    },
+    {
+      "name": "timestamps without a zone are UTC",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00",
+        "updated_at": "2026-05-22T12:00:00"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "updated_at as an epoch in seconds (a number)",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": 1779451200
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "updated_at as an epoch in seconds (a string), 400 days old",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "1745755200"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "zombie",
+        "c": "opt-out",
+        "marker": "zombie"
+      }
+    },
+    {
+      "name": "unreadable observed_at: broken",
+      "space": {
+        "observed_at": "not a date",
+        "updated_at": "2026-05-22T12:00:00Z"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "broken"
+      }
+    },
+    {
+      "name": "unreadable updated_at: dead on axis B, but the marker never says silent without a date",
+      "space": {
+        "observed_at": "2026-06-01T11:55:00Z",
+        "updated_at": "garbage"
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "dead",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "updated only, never observed: claimed from its date",
+      "space": {
+        "updated_at": "2026-05-22T12:00:00Z"
+      },
+      "expect": {
+        "a": "broken",
+        "b": "confirmed",
+        "c": "opt-out",
+        "marker": "confirmed"
+      }
+    },
+    {
+      "name": "a canary's own thresholds beat the file's (seconds scale)",
+      "space": {
+        "observed_at": "2026-06-01T12:00:00Z",
+        "updated_at": "2026-06-01T11:59:50Z",
+        "thresholds_override": {
+          "operational_state": {
+            "aging_days_threshold": 0.000023148148148148147,
+            "zombie_days_threshold": 0.000046296296296296294,
+            "dead_days_threshold": 0.00009259259259259259
+          }
+        }
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "dead",
+        "c": "opt-out",
+        "marker": "dead"
+      }
+    },
+    {
+      "name": "a canary's override, 3 seconds: going quiet",
+      "space": {
+        "observed_at": "2026-06-01T12:00:00Z",
+        "updated_at": "2026-06-01T11:59:57Z",
+        "thresholds_override": {
+          "operational_state": {
+            "aging_days_threshold": 0.000023148148148148147,
+            "zombie_days_threshold": 0.000046296296296296294,
+            "dead_days_threshold": 0.00009259259259259259
+          }
+        }
+      },
+      "expect": {
+        "a": "fresh",
+        "b": "aging",
+        "c": "opt-out",
+        "marker": "aging"
+      }
+    }
+  ]
+}
