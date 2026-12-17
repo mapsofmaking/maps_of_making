@@ -6,7 +6,7 @@
 // (freshness, filter, labels, dom) is tested with node --test (web/test/); the views are
 // map.js (layers, beacon, camera), detail.js (a space's card), find.js, embed.js (preset and
 // embed), add-space.js and drawers.js. This file wires the top bar and boots.
-import { $, $$ } from './js/dom.js';
+import { $, $$, el } from './js/dom.js';
 import { statusLabel } from './js/labels.js';
 import { state, IS_EMBED, isFindActive } from './js/state.js';
 import { DATA_URL, loadData, ingestGeoJSON } from './js/data.js';
@@ -169,13 +169,8 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
 // ───────────────────────────── boot
 (async function boot() {
   try {
+    // MapLibre's script is a classic one before this module, so it has run by now.
     await loadData();
-    // wait for maplibre
-    if (typeof maplibregl === 'undefined') {
-      await new Promise((r) => {
-        const iv = setInterval(() => { if (typeof maplibregl !== 'undefined') { clearInterval(iv); r(); } }, 40);
-      });
-    }
     // Embed mode: slim render path. No chrome wiring, no preferences, no poller —
     // just map + markers + the deep-linked view. Keeps the host page lightweight.
     if (IS_EMBED) {
@@ -218,6 +213,13 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
     }, 60_000);
   } catch (e) {
     console.error(e);
-    $('#loader').innerHTML = `<div class="hand" style="color: var(--accent)">Couldn't load seed data.</div><div class="mono">${e.message}</div>`;
+    // The message goes in as text: an error can carry a server's words.
+    const loader = $('#loader');
+    if (loader) {
+      loader.replaceChildren(
+        el('div', { class: 'hand', style: { color: 'var(--accent)' } }, ["Couldn't load seed data."]),
+        el('div', { class: 'mono' }, [String(e && e.message || e)]),
+      );
+    }
   }
 })();
