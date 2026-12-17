@@ -5,9 +5,9 @@
 <title>Maps of Making</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <link rel="preconnect" href="https://tiles.openfreemap.org" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+<!-- Fonts are served from here (fonts/fonts.css), not from Google: no visitor's address goes to a third party. -->
+<link rel="preload" href="fonts/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link href="fonts/fonts.css" rel="stylesheet" />
 <!-- Pinned with SRI: a new unpkg release can no longer change the map without a deploy. To upgrade,
      bump the version in both tags and recompute: curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A -->
 <link href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous" />
@@ -16,12 +16,6 @@
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <style>
-  @font-face {
-    font-family: 'Special Elite';
-    src: url('fonts/SpecialElite-Regular.woff2') format('woff2');
-    font-display: swap;
-  }
-
   :root {
     --paper: #f7f2e7;
     --paper-2: #efe9d9;
