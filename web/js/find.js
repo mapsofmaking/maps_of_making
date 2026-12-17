@@ -202,12 +202,17 @@ function comboFor(q) {
   if (!cap || cap.score < 0.7 || !place || place.score < 0.7 || place.place.type === 'status') return null;
   return { kind: 'combo', cap: cap.id, place: place.place, words: m[1] + ' ' + m[2] };
 }
-function capCounts() {
+// What can be made here: the spaces that pass the filters AND are on screen, like the results list,
+// so zooming and panning change the counts. With words in the box the list is every match wherever
+// it is, and so are the counts.
+function capScope() {
+  const places = ui.visible.filter((s) => !isNetwork(s));
+  if (searchScorer(state.spaces, state.search, networkName)) return places;
+  return places.filter(inViewTest());
+}
+function capCounts(scope) {
   const counts = new Map();
-  for (const s of ui.visible) {
-    if (isNetwork(s)) continue;
-    for (const c of capabilitiesOf(s)) counts.set(c, (counts.get(c) || 0) + 1);
-  }
+  for (const s of scope) for (const c of capabilitiesOf(s)) counts.set(c, (counts.get(c) || 0) + 1);
   return counts;
 }
 function renderSuggest() {
@@ -218,7 +223,8 @@ function renderSuggest() {
   const nodes = [];
   const base = ui.favs.length;
   if (ui.mode === 'caps') {
-    const counts = capCounts();
+    const scope = capScope();
+    const counts = capCounts(scope);
     const chosen = state.filters.capabilities || new Set();
     // What can be made here first (the map's view and the filters), then the rest, dimmed.
     let ids = [..._capTotals.keys()].sort((a, b) => (!!counts.get(b) - !!counts.get(a)) || (_capTotals.get(b) - _capTotals.get(a)));
@@ -229,7 +235,7 @@ function renderSuggest() {
     }
     ui.sugg = ids.map((id) => ({ kind: 'cap', id }));
     const tiles = ids.map((id, i) => {
-      const n = chosen.has(id) ? ui.visible.filter((s) => !isNetwork(s)).length : (counts.get(id) || 0);
+      const n = chosen.has(id) ? scope.length : (counts.get(id) || 0);
       return el('div', {
         class: 'cap-tile' + (n ? '' : ' is-empty'), role: 'option', id: 'fs-' + i, 'data-item': String(base + i),
         'aria-selected': chosen.has(id) ? 'true' : 'false',
@@ -773,7 +779,9 @@ export function wireFind() {
   // card's camera move), and not with words (the list is then every match, wherever it is).
   if (map) map.on('moveend', () => {
     if (ui.holdList) { ui.holdList = false; return; }
-    if (ui.open && !searchScorer(state.spaces, state.search, networkName)) renderList();
+    if (!ui.open) return;
+    if (!searchScorer(state.spaces, state.search, networkName)) renderList();
+    if (ui.mode === 'caps') renderSuggest(); // the grid's counts follow the view too
   });
   wireSheet();
 }
