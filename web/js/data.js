@@ -68,6 +68,7 @@ export function ingestGeoJSON(json) {
   // space that is already in the file, so "is it there?" is true before the
   // background rematerialize has run at all.
   state.geojsonGeneratedAt = json.generated_at || null;
+  state.capabilityConcepts = json.capability_concepts || null; // Find's Capabilities (absent in older files)
   state.spaces = features.map((f) => ({
     ...f.properties,
     // A network may have no position (2026-11-23: an area named without an ISO code): null.

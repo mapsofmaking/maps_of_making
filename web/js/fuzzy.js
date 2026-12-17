@@ -106,7 +106,9 @@ export function scoreText(query, text) {
 // distinct word once, whatever the number of items. Two neighbouring words are also kept joined,
 // so "fablab" finds "Fab Lab". Typos are tried only for a query word that matched no word's
 // beginning: "gent" does not also bring Kent, "lueven" still finds Leuven.
-export function createIndex(items, fieldsOf) {
+// options.partMinWeight: a part of a word ("gent" inside "Argentina") counts only in fields of at
+// least this weight, so a space's name finds by a part, its country only by a whole word.
+export function createIndex(items, fieldsOf, { partMinWeight = 0 } = {}) {
   const vocab = new Map();
   const vw = [];
   const idOf = (w) => {
@@ -140,12 +142,15 @@ export function createIndex(items, fieldsOf) {
   const memo = new Map(); // the last few queries: one keystroke asks the same query several times
   function scoreVocab(q) {
     const s = new Float32Array(vw.length);
+    const part = new Uint8Array(vw.length);
     let strong = false;
     for (let i = 0; i < vw.length; i++) {
       const v = directScore(q, vw[i]);
       s[i] = v;
       if (v >= 0.8) strong = true;
+      else if (v > 0) part[i] = 1;
     }
+    s.part = part;
     if (!strong) for (let i = 0; i < vw.length; i++) if (!s[i]) s[i] = typoScore(q, vw[i]);
     return s;
   }
@@ -162,6 +167,7 @@ export function createIndex(items, fieldsOf) {
       for (const ts of per) {
         let best = 0;
         for (let k = 0; k < id.length; k++) {
+          if (partMinWeight && ts.part[id[k]] && wt[k] < partMinWeight) continue;
           const v = ts[id[k]] * wt[k];
           if (v > best) best = v;
         }

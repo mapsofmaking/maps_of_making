@@ -77,6 +77,13 @@ test('index: a name that begins with the query ranks above a city match', () => 
   assert.equal(top('gents')[0], 'Gentse Werkplaats');
 });
 
+test('index: a part of a word counts only in heavy fields (partMinWeight)', () => {
+  const items = [{ name: 'Lab Argentina', country: 'Peru' }, { name: 'Casa', country: 'Argentina' }];
+  const idx = createIndex(items, (s) => [[s.name, 1], [s.country, 0.6]], { partMinWeight: 0.85 });
+  const r = ranked(items, idx.search('gent')).map((x) => x.item.name);
+  assert.deepEqual(r, ['Lab Argentina']);
+});
+
 test('ranked: best first, limited', () => {
   const r = ranked(SPACES, index.search('lab'), 1);
   assert.equal(r.length, 1);

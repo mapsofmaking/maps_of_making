@@ -2,7 +2,7 @@
 // what marker a space shows, what a network is called and who its members are.
 import { FALLBACK_THRESHOLDS, computeMarker } from './freshness.js';
 import { areaLabel } from './labels.js';
-import { filterSpaces, spaceSearchText, isFindActive as findIsActive } from './filter.js';
+import { filterSpaces, spaceSearchText, searchScorer, FILTER_GROUPS, isFindActive as findIsActive } from './filter.js';
 
 // ───────────────────────────── state
 export const state = {
@@ -13,6 +13,8 @@ export const state = {
     countries: new Set(),
     statuses: new Set(),
     specialties: new Set(),
+    cities: new Set(),       // Find (Phase 1): '<country code>|<folded city>' (places.js cityKey)
+    capabilities: new Set(), // Find (Phase 1): concept ids, all of them (capabilities.js)
   },
   search: '',
   selectedId: null,
@@ -23,6 +25,7 @@ export const state = {
   _detailFromFind: false,    // the open card was picked from Find's results
   geojsonGeneratedAt: null,  // generated_at of the loaded spaces.geojson
   networksByUri: new Map(),
+  capabilityConcepts: null,  // the data file's capability_concepts, when it has them (Phase 2)
 };
 
 // Cross-origin-safe: window.frameElement throws SecurityError across origins (the real
@@ -92,7 +95,7 @@ export function searchText(s) {
 }
 
 export function findQuery() {
-  return { filters: state.filters, search: state.search, markerOf, searchText };
+  return { filters: state.filters, search: state.search, markerOf, searchText, searchScore: searchScorer(state.spaces, state.search, networkName) };
 }
 // The spaces Find lets through: what the map draws and the results list shows.
 export function filteredSpaces() { return filterSpaces(state.spaces, findQuery()); }
@@ -101,8 +104,5 @@ export function filteredSpacesExcluding(excludeGroup) { return filterSpaces(stat
 export function isFindActive() { return findIsActive(state.filters, state.search); }
 // Every chip off (the search words stay).
 export function clearFilters() {
-  state.filters.networks.clear();
-  state.filters.countries.clear();
-  state.filters.statuses.clear();
-  state.filters.specialties.clear();
+  for (const g of FILTER_GROUPS) if (state.filters[g]) state.filters[g].clear();
 }
