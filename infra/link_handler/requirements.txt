@@ -7,6 +7,9 @@ apscheduler>=3.10
 geopy
 pycountry==26.2.16
 cryptography>=42.0.0
+# Precompressed copies of the data files (outputs.py); a missing one only means no copy of that kind
+brotli>=1.1
+zstandard>=0.22
 pytest-asyncio
 pytest-httpserver
 rdflib>=7.0
