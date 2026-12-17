@@ -6,6 +6,7 @@ import { state, IS_EMBED, isNetwork, markerOf, filteredSpaces, networkAreaLine, 
 import { map } from './map.js';
 import { setDrawer } from './drawers.js';
 import { selectSpace, networkBadge, spaceLogo } from './detail.js';
+import { detailState, ensureDetail } from './data.js';
 import { openNetwork } from './find.js';
 
 // Lightweight popup for embedded maps — no full detail drawer, just identity + a way out.
@@ -14,25 +15,29 @@ export function showEmbedPopup(s, kind, lngLat) {
   if (_embedPopup) _embedPopup.remove();
   const deepLink = `https://mapsofmaking.org/?space=${encodeURIComponent(s.id)}`;
 
-  const logoBox = spaceLogo(s);
-
-  const node = el('div', { class: 'embed-popup' }, [
+  // The popup's address and logo come with the detail file when the map loaded the slim index: the popup
+  // opens at once with the name and the badges, and takes its address and logo when they arrive.
+  const content = (sp) => [
     el('div', { class: 'sp-hero' }, [
       el('div', { class: 'sp-name-row' }, [
-        el('div', { class: 'sp-name' }, [s.name || s.id]),
-        logoBox,
+        el('div', { class: 'sp-name' }, [sp.name || sp.id]),
+        spaceLogo(sp),
       ]),
-      isNetwork(s) ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
-        : s.address ? el('div', { class: 'sp-address' }, [s.address]) : null,
+      isNetwork(sp) ? el('div', { class: 'sp-address' }, [networkAreaLine(sp)])
+        : sp.address ? el('div', { class: 'sp-address' }, [sp.address]) : null,
       el('div', { class: 'sp-badges-row' }, [
         el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind)]),
-        ...(s.network_memberships || []).map((n) => networkBadge(n)),
+        ...(sp.network_memberships || []).map((n) => networkBadge(n)),
       ]),
     ]),
     el('div', { class: 'ep-footer' }, [
       el('a', { class: 'ep-link', href: deepLink, target: '_blank', rel: 'noopener' }, ['Open on mapsofmaking.org ↗']),
     ]),
-  ]);
+  ];
+  const node = el('div', { class: 'embed-popup' }, content(s));
+  if (detailState(s) === 'pending') {
+    ensureDetail(s.id).then((cur) => { if (cur && node.isConnected) node.replaceChildren(...content(cur)); }).catch(() => {});
+  }
   _embedPopup = new maplibregl.Popup({ offset: 16, closeButton: true, closeOnClick: true, maxWidth: '280px' })
     .setLngLat(lngLat)
     .setDOMContent(node)

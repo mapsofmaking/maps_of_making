@@ -2,9 +2,10 @@
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
 import { lastActivity, silentFor, timeAgo } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel } from './labels.js';
+import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, REGISTER_INVITE, leftDirectoryPhrase } from './labels.js';
+import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
-import { DATA_URL, ingestGeoJSON } from './data.js';
+import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
 import { map, highlightSelected, refreshSpacesLayer } from './map.js';
 import { setDrawer, isDesktop } from './drawers.js';
 import { openNetwork } from './find.js';
@@ -137,6 +138,24 @@ function _contactHref(type, value) {
   return null;
 }
 
+// The source file the map last read for a space, asked for once per card: the card draws twice when its
+// detail file arrives, and the second draw must not ask the server again. `fresh` skips the memory.
+const _raw = new Map();
+function rawSource(id, fresh = false) {
+  const hit = _raw.get(id);
+  if (!fresh && hit && Date.now() - hit.at < 20000) return hit.promise;
+  const promise = fetch(`/api/space/${encodeURIComponent(id)}/raw`).then((r) => r.json());
+  _raw.set(id, { at: Date.now(), promise });
+  promise.catch(() => { if (_raw.get(id) && _raw.get(id).promise === promise) _raw.delete(id); });
+  return promise;
+}
+
+// The cards waiting for the detail file (the slim index has no address, website, hours or contact):
+// asked for once per space, the card draws again when it arrives.
+const _detailAsked = new WeakSet();
+// The marker for a field the detail file has not delivered yet.
+const _loadingDot = () => el('em', { class: 'sp-fact-empty' }, ['…']);
+
 // ───────────────────────────── detail drawer
 export function renderDetail() {
   const body = $('#detail-body');
@@ -145,6 +164,14 @@ export function renderDetail() {
   if (!s) {
     body.appendChild(el('div', { style: { padding: '24px', color: 'var(--muted)' } }, ['Click a pin to see details.']));
     return;
+  }
+  // The slim index leaves out the address, website, hours, contact and logo: they come with the detail file,
+  // fetched once. The card draws now with what it has and again when they arrive.
+  const detail = detailState(s);
+  const loading = detail === 'pending';
+  if (loading && !_detailAsked.has(s)) {
+    _detailAsked.add(s);
+    ensureDetail(s.id).then((cur) => { if (cur && state.selectedId === cur.id) renderDetail(); }).catch(() => {});
   }
   // On a phone the card replaces Find; this brings the same results back (desktop keeps both open).
   if (state._detailFromFind && !isDesktop()) {
@@ -192,7 +219,7 @@ export function renderDetail() {
     // A network has no address: it serves an area (2026-11-19).
     net
       ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
-      : el('div', { class: 'sp-address' }, [s.address || el('em', { class: 'sp-fact-empty' }, ['address not provided'])]),
+      : el('div', { class: 'sp-address' }, [s.address || (loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['address not provided']))]),
     el('div', { class: 'sp-badges-row' }, [
       el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind)]),
       ...(s.network_memberships || []).map((n) => networkBadge(n)),
@@ -232,15 +259,15 @@ export function renderDetail() {
   if (kind !== 'seeded' || net) {
     const factsKids = [
       el('span', { class: 'sp-fact-key' }, ['Description']),
-      el('span', { class: 'sp-fact-val' }, [s.description || el('em', { class: 'sp-fact-empty' }, ['—'])]),
+      el('span', { class: 'sp-fact-val' }, [s.description || (loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['—']))]),
       el('span', { class: 'sp-fact-key' }, ['Website']),
       el('span', { class: 'sp-fact-val' }, [s.website
         ? el('a', { href: s.website, target: '_blank', rel: 'noopener' }, [s.website.replace(/^https?:\/\//, '')])
-        : el('em', { class: 'sp-fact-empty' }, ['—'])]),
+        : (loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['—']))]),
     ];
     if (!net) {
       factsKids.push(el('span', { class: 'sp-fact-key' }, ['Hours']));
-      factsKids.push(el('span', { class: 'sp-fact-val' }, [s.opening_hours || el('em', { class: 'sp-fact-empty' }, ['—'])]));
+      factsKids.push(el('span', { class: 'sp-fact-val' }, [s.opening_hours || (loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['—']))]));
       // Next event — always rendered (— when missing) so visitors see the gap
       factsKids.push(el('span', { class: 'sp-fact-key' }, ['Next event']));
       factsKids.push(el('span', { class: 'sp-fact-val' }, [s.next_event || el('em', { class: 'sp-fact-empty' }, ['—'])]));
@@ -281,13 +308,12 @@ export function renderDetail() {
     if (hasContact) {
       factsKids.push(el('span', { class: 'sp-fact-val' }, [channelsFor(s.contact)]));
     } else {
-      const contactVal = el('span', { class: 'sp-fact-val' }, [el('em', { class: 'sp-fact-empty' }, ['—'])]);
+      const contactVal = el('span', { class: 'sp-fact-val' }, [loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['—'])]);
       factsKids.push(contactVal);
       // A Turtle space (Story 14.7) keeps its contact handles in its own file, not in the index:
       // the card reads them from the source as the map last read it.
-      if ((kind !== 'seeded' || net) && s.id) {
-        fetch(`/api/space/${encodeURIComponent(s.id)}/raw`)
-          .then(r => r.json())
+      if ((kind !== 'seeded' || net) && s.id && !loading) {
+        rawSource(s.id)
           .then(result => {
             const c = result && result.contact;
             if (_contactHandles(c).length && contactVal.isConnected) {
@@ -339,6 +365,19 @@ export function renderDetail() {
     ]));
   }
 
+  // ── Listed, not registered: someone else's list put this space on the map; the invitation is to claim it ──
+  const listed = !net && isListedOnly(s);
+  if (listed) {
+    const names = listedByNames(s.provenance, state.networks, (iri) => state.networksByUri.get(iri));
+    const note = (text) => el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [text]);
+    body.appendChild(el('div', { class: 'sp-section sp-listed' }, [
+      el('div', { class: 'sp-section-label' }, [listedByPhrase(names)]),
+      note(REGISTER_INVITE),
+      s.directory_left_at ? note(leftDirectoryPhrase(s.directory_left_at, document.documentElement.lang)) : null,
+      el('button', { class: 'btn', type: 'button', style: { marginTop: '10px' }, onclick: () => setDrawer('addurl') }, ['Register this space →']),
+    ]));
+  }
+
   // ── Embed CTA (desktop-only via CSS) ──
   if (kind !== 'seeded' || net) {
     const embedBtn = el('button', { class: 'sp-embed-btn' }, []);
@@ -352,7 +391,7 @@ export function renderDetail() {
   // A network has none of the space's ladder (pin → card → SpaceAPI): no unclaimed banner, no Level up.
   // Its endpoint's health (broken, going quiet) is said as a space's is.
   {
-    if (kind === 'seeded' && !net) {
+    if (kind === 'seeded' && !net && !listed) {
       const bannerDiv = el('div', { class: 'sp-section', style: { cursor: 'pointer' } }, [
         el('div', { class: 'sp-section-label' }, ['Unclaimed space']),
         el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['This space appears in a public directory. Register your endpoint to claim it and keep your information live on the map.']),
@@ -442,11 +481,10 @@ export function renderDetail() {
     body.appendChild(zone3);
     const rawEl = zone3.querySelector('.raw-content');
 
-    const _loadZone3 = () => {
+    const _loadZone3 = (fresh = false) => {
       if (!rawEl) return;
       rawEl.innerHTML = '';
-      fetch(`/api/space/${s.id}/raw`)
-        .then(r => r.json())
+      rawSource(s.id, fresh)
         .then(result => {
           if (!rawEl) return;
           rawEl.innerHTML = '';
@@ -518,15 +556,15 @@ export function renderDetail() {
               btn.after(msg);
               setTimeout(() => msg.remove(), 3000);
             } else if (ok) {
-              fetch(DATA_URL, { cache: 'no-cache' })
-                .then(r => r.json())
+              fetchData()
                 .then(geoJson => {
+                  if (!geoJson) return;
                   ingestGeoJSON(geoJson);
                   refreshSpacesLayer();
                   renderDetail();
                 })
                 .catch(() => {})
-                .finally(() => _loadZone3());
+                .finally(() => _loadZone3(true));
             } else {
               const msg = document.createElement('span');
               msg.className = 'sp-refresh-msg sp-refresh-msg--error';
