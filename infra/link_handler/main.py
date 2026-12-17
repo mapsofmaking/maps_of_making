@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import unicodedata
-import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -39,6 +38,10 @@ from spaceapi_extract.turtle import safe_iri
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config
+from capabilities import load_vocabulary, write_review
+from materialize import enrich_features
+from network_names import NetworkNames
+from outputs import write_documents
 from snapshot_store import mint_observed_at, write_snapshot, read_accounts, read_last_ok_observed_at, read_snapshot
 from source import as_spaceapi, fetch_source, non_public_host, snapshot_parts
 from read_record import read_record
@@ -460,7 +463,7 @@ SELECT ?spaceUri ?type ?name ?latitude ?longitude
        ?street ?postcode ?city ?country ?address ?countryCode ?timeZone
        ?website ?profileUrl ?endpointUrl ?openNow ?lastOpenChange
        ?source ?openingHours ?description ?logo ?contactJson ?updatedAt
-       ?subset ?nextUnlock
+       ?subset ?nextUnlock ?directoryLeftAt
        (GROUP_CONCAT(DISTINCT ?specialty; separator="|") AS ?specialties)
        (GROUP_CONCAT(DISTINCT STR(?memberOf); separator="|") AS ?networkMemberships)
        (GROUP_CONCAT(DISTINCT ?area; separator="\u001e") AS ?areasServed)
@@ -502,6 +505,8 @@ WHERE {
       OPTIONAL { ?spaceUri mom:lastOpenChange ?lastOpenChange }
       OPTIONAL { ?spaceUri mom:subset ?subset }
       OPTIONAL { ?spaceUri mom:nextUnlock ?nextUnlock }
+      # Seeded from the SpaceAPI directory, and gone from it since (directory_watch.py): flagged, never deleted.
+      OPTIONAL { ?spaceUri mom:leftDirectoryAt ?directoryLeftAt }
       # An area served (2026-11-19): a node with its code and name, or a bare code (the first shape).
       # "code<US>name", the areas joined by <RS>: control characters never in a cleaned name.
       OPTIONAL {
@@ -550,7 +555,7 @@ GROUP BY ?spaceUri ?type ?name ?latitude ?longitude
          ?street ?postcode ?city ?country ?address ?countryCode ?timeZone
          ?website ?profileUrl ?endpointUrl ?openNow ?lastOpenChange
          ?source ?openingHours ?description ?logo ?contactJson ?updatedAt
-         ?subset ?nextUnlock
+         ?subset ?nextUnlock ?directoryLeftAt
 ORDER BY ?spaceUri"""
 
 class UrlRequest(BaseModel):
@@ -884,8 +889,9 @@ def _binding_to_feature(b: dict) -> Optional[dict]:
 
     updated_at = b.get("updatedAt", {}).get("value")
     last_open_change = b.get("lastOpenChange", {}).get("value")
+    directory_left_at = b.get("directoryLeftAt", {}).get("value")
 
-    return {
+    feature = {
         "type": "Feature",
         "geometry": {"type": "Point", "coordinates": [lon, lat]} if lat is not None else None,
         "properties": {
@@ -925,6 +931,10 @@ def _binding_to_feature(b: dict) -> Optional[dict]:
             "last_fetch_error": None,   # Human-readable failure reason when last_fetch_status='unreachable'
         },
     }
+    if directory_left_at:
+        # Only when set: a seeded space the SpaceAPI directory no longer lists. Never deleted, only flagged.
+        feature["properties"]["directory_left_at"] = directory_left_at
+    return feature
 
 
 def _link_networks(features: list[dict]) -> list[dict]:
@@ -1047,24 +1057,40 @@ async def _rematerialize_geojson_locked() -> None:
     thresholds = _load_thresholds_from_config()
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
+    # What every client should be given, not left for the map to repair: countries, capability concepts,
+    # listed-or-registered, test flags, network names (materialize.py). Off the event loop: it reads
+    # a pod's collective.ttl once a day and the compression below is CPU.
+    try:
+        accounts = read_accounts()
+    except Exception as e:  # an unreadable store must not stop the map: provenance falls back to the file's address
+        logger.warning("[materialize] accounts not read (%s): provenance guessed from addresses", e)
+        accounts = None
+    extras = await asyncio.to_thread(
+        enrich_features, features, load_vocabulary(), NetworkNames(), accounts,
+        (get_config().get("test_entries") or {}).get("ids") or [],
+    )
+    review = extras.pop("review")
+
     geojson = {
         "type": "FeatureCollection",
         "generated_at": generated_at,
         "thresholds": thresholds,
+        **extras,
         "features": features,
     }
 
     out_path = Path(GEOJSON_OUTPUT)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    # Per-run temp name: replace() is atomic, but a shared temp path is not — a second
-    # writer truncating it mid-flight would publish a torn file to the map.
-    tmp_path = out_path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-    try:
-        tmp_path.write_text(json.dumps(geojson, indent=2))
-        tmp_path.replace(out_path)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    # spaces.geojson (as ever), spaces.index.json and spaces.detail.json, one generated_at, each with
+    # .zst/.br/.gz copies for Caddy's precompressed file_server. Per-run temp names, atomic replaces (outputs.py):
+    # a second writer must not publish a torn file to the map.
+    await asyncio.to_thread(write_documents, out_path, geojson)
+    write_review(review, _review_path(), generated_at)
     logger.info("rematerialized %d spaces → %s", len(features), out_path)
+
+
+def _review_path() -> Path:
+    """Words no capability concept answers (capabilities.py): private, beside the snapshot store, not under web/."""
+    return Path(os.getenv("CAPABILITIES_REVIEW") or Path(os.getenv("SNAPSHOT_DB_PATH") or "/app/tasks/snapshot_store.db").parent / "capabilities_review.json")
 
 
 _SPACE_ID_RE = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')

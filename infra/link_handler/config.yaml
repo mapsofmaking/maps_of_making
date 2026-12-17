@@ -22,5 +22,15 @@ bandwidth:
 
 activity_map_path: "/app/scripts/activity_map.yaml"
 
+# Entries the map hides by default (a `test: true` flag on the feature), found by no rule in provenance.py
+# (a canary source or network, a reserved example domain, "test" in the id). Space or network ids.
+test_entries:
+  ids:
+    - canary
+    - mother-sands
+    - mother-sand
+    - test-mom-orga
+    - donerkebab-test
+
 closure:
   closed_cycles_threshold: 6
