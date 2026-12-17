@@ -30,6 +30,7 @@ const SHELL = [
   '/js/filter.js',
   '/js/find.js',
   '/js/freshness.js',
+  '/js/globe.js',
   '/js/labels.js',
   '/js/map.js',
   '/js/state.js',
