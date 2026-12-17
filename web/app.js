@@ -125,6 +125,7 @@
     }));
     // A network is its own entity (M1, 2026-11-19): found by the IRI its members name it with.
     state.networksByUri = new Map(state.spaces.filter(isNetwork).map((n) => [n.uri, n]));
+    for (const s of state.spaces) searchText(s); // normalise search text once, not per keystroke
     const th = json.thresholds;
     if (!th || !th.endpoint_health || !th.operational_state
         || Object.keys(th.endpoint_health).length === 0
@@ -473,14 +474,16 @@ function glyphColorExpr(surface) {
   function refreshSpacesLayer() {
     if (!map || !_styleReady) return;
     if (!ensureSpacesLayers()) return;
-    const fc = buildFeatureCollection(filteredSpaces());
+    const visible = filteredSpaces();
+    const fc = buildFeatureCollection(visible);
     const src = map.getSource('spaces');
     if (src) src.setData(fc);
     _openCoords = fc.features.filter((f) => f.properties.kind === 'open').map((f) => f.geometry.coordinates);
     updateBeacon();
     applyLadderPaint(isFindActive());
     if (state.selectedId) highlightSelected();
-    updateCounts();
+    updateCounts(visible);
+    return visible;
   }
 
   function wireSpacesClick() {
@@ -779,6 +782,23 @@ function glyphColorExpr(surface) {
     return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
 
+  // A space's search text, normalised once per loaded file (a WeakMap: a fresh ingest makes fresh
+  // objects, so nothing goes stale). Missing fields are left out, so a space without a city no
+  // longer matches the word "undefined".
+  const _searchText = new WeakMap();
+  function searchText(s) {
+    let hay = _searchText.get(s);
+    if (hay === undefined) {
+      const nets = s.network_memberships || [];
+      hay = normalize([
+        s.name, s.city, countryLabel(s.country_code), s.country_code,
+        ...(s.specialties || []), ...nets, ...nets.map((n) => networkName(n)),
+      ].filter(Boolean).join(' '));
+      _searchText.set(s, hay);
+    }
+    return hay;
+  }
+
   function filteredSpaces() {
     const f = state.filters;
     const q = normalize(state.search.trim());
@@ -790,18 +810,13 @@ function glyphColorExpr(surface) {
         if (!f.statuses.has(tag)) return false;
       }
       if (f.specialties.size && !(s.specialties || []).some((sp) => f.specialties.has(sp))) return false;
-      if (q.length >= 2) {
-        const countryStr = countryLabel(s.country_code) + ' ' + (s.country_code || '');
-        const hay = normalize(s.name + ' ' + s.city + ' ' + countryStr + ' ' + (s.specialties || []).join(' ') + ' ' + (s.network_memberships || []).join(' '));
-        if (!hay.includes(q)) return false;
-      }
+      if (q.length >= 2 && !searchText(s).includes(q)) return false;
       return true;
     });
   }
 
-  function updateCounts() {
+  function updateCounts(visible = filteredSpaces()) {
     if (IS_EMBED) return; // all targets are hidden chrome in embed mode
-    const visible = filteredSpaces();
     const total = state.spaces.length;
     $('#results-count').textContent = String(visible.length);
     $('#drawer-count').textContent = `${visible.length} / ${total}`;
@@ -823,11 +838,7 @@ function glyphColorExpr(surface) {
         if (!f.statuses.has(computeMarker(s))) return false;
       }
       if (excludeGroup !== 'specialties' && f.specialties.size && !(s.specialties || []).some((sp) => f.specialties.has(sp))) return false;
-      if (q.length >= 2) {
-        const countryStr = countryLabel(s.country_code) + ' ' + (s.country_code || '');
-        const hay = normalize(s.name + ' ' + s.city + ' ' + countryStr + ' ' + (s.specialties || []).join(' ') + ' ' + (s.network_memberships || []).join(' '));
-        if (!hay.includes(q)) return false;
-      }
+      if (q.length >= 2 && !searchText(s).includes(q)) return false;
       return true;
     });
   }
@@ -2113,11 +2124,18 @@ $('#btn-preset').addEventListener('click', () => {
 
     // Search
     const si = $('#search-input');
-    si.addEventListener('input', () => {
+    // Debounced: a burst of keystrokes filters the 3,000+ spaces once, not once per key.
+    let _searchTimer = null;
+    const runSearch = () => {
+      clearTimeout(_searchTimer);
       state.search = si.value;
       buildFilterChips();
-      refreshSpacesLayer();
-      debouncedFit(filteredSpaces());
+      const visible = refreshSpacesLayer() || filteredSpaces();
+      debouncedFit(visible);
+    };
+    si.addEventListener('input', () => {
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(runSearch, 120);
     });
 
     $('#btn-reset-filters').addEventListener('click', () => {
@@ -2126,9 +2144,8 @@ $('#btn-preset').addEventListener('click', () => {
       state.filters.statuses.clear();
       state.filters.specialties.clear();
       state.search = '';
-      const searchInput = $('#search-input');
-      searchInput.value = '';
-      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      $('#search-input').value = '';
+      runSearch(); // at once, not debounced: Reset is one deliberate action
       flyToOverview();
     });
 
