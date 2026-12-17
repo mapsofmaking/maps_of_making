@@ -22,6 +22,18 @@ permissions:
   contents: read
 
 jobs:
+  # The map's pure logic (web/js: freshness, filter, labels, dom), with Node's own test
+  # runner: no package.json, no dependencies, no build step.
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: node --test
+        run: node --test 'web/test/*.test.js'
+
   smoke:
     runs-on: ubuntu-latest
     steps:
