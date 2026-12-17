@@ -125,7 +125,7 @@ export function initMap() {
   // First open on the bare address: from space (the whole planet, turned away) down to the landing view.
   const descend = !hasViewport && shouldDescend({ isEmbed: IS_EMBED, reducedMotion: _prefersReducedMotion(), search: window.location.search });
   const overview = initCamera;
-  if (descend) initCamera = { ...initCamera, ...descentStart(overviewCamera(window.innerWidth, window.innerHeight)) };
+  if (descend) initCamera = { ...initCamera, ...descentStart(overviewCamera(window.innerWidth, window.innerHeight), GLOBE_MIN_ZOOM, overview.center) };
   map = new maplibregl.Map({
     container: 'map',
     style: buildStyle(),

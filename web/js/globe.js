@@ -22,21 +22,56 @@ export function overviewCamera(width, height) {
   return { center: [...GLOBE_CENTER], zoom: overviewZoom(width, height), pitch: GLOBE_PITCH, bearing: 0 };
 }
 
-// Where the map lands: low orbit over Europe, the planet's curve still showing at the edge.
-// The zoom is set so about LANDING_SPAN_LON degrees of longitude fill the window's width
-// (or 1.6 times its height, on a narrow phone held upright), so every screen sees the same slice.
-export const LANDING_CENTER = [8, 47];
-export const LANDING_SPAN_LON = 46;
+// Where the map lands: low orbit over the visitor's own part of the world. The region comes from
+// the browser's time zone (Intl), not the IP address: nothing is sent anywhere, no GeoIP database.
+// The zoom is set so about span degrees of longitude fill the window's width (or 1.6 times its
+// height, on a narrow phone held upright), so every screen sees the same slice.
+export const REGIONS = {
+  europe:        { center: [8, 47],     span: 46 },
+  northAmerica:  { center: [-97, 40],   span: 62 },
+  southAmerica:  { center: [-60, -17],  span: 56 },
+  africa:        { center: [19, 3],     span: 64 },
+  westAsia:      { center: [45, 31],    span: 44 },
+  southAsia:     { center: [79, 22],    span: 40 },
+  eastAsia:      { center: [122, 34],   span: 48 },
+  southeastAsia: { center: [112, 6],    span: 46 },
+  oceania:       { center: [148, -30],  span: 56 },
+  asia:          { center: [90, 35],    span: 70 },
+};
+export const LANDING_CENTER = REGIONS.europe.center;
 export const LANDING_PITCH = 20;
 const LANDING_MIN_ZOOM = 2.5, LANDING_MAX_ZOOM = 5;
-export function landingZoom(width, height) {
+const SOUTH_AMERICA = /^America\/(Argentina|Sao_Paulo|Santiago|Lima|Bogota|Caracas|La_Paz|Montevideo|Asuncion|Guayaquil|Fortaleza|Recife|Bahia|Belem|Manaus|Cuiaba|Porto_Velho|Rio_Branco|Boa_Vista|Campo_Grande|Araguaina|Maceio|Noronha|Santarem|Cayenne|Paramaribo|Guyana|Punta_Arenas|Buenos_Aires|Cordoba|Mendoza|Catamarca|Jujuy|Rosario)/;
+const WEST_ASIA = /^(Asia\/(Dubai|Riyadh|Tehran|Baghdad|Jerusalem|Tel_Aviv|Beirut|Amman|Damascus|Kuwait|Qatar|Bahrain|Muscat|Aden|Tbilisi|Yerevan|Baku|Nicosia|Famagusta|Gaza|Hebron)|Europe\/Istanbul)$/;
+const SOUTH_ASIA = /^Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Dacca|Kathmandu|Katmandu|Colombo|Thimphu|Kabul)$/;
+const EAST_ASIA = /^Asia\/(Tokyo|Seoul|Pyongyang|Shanghai|Chongqing|Harbin|Urumqi|Hong_Kong|Macau|Taipei|Ulaanbaatar)$/;
+const SOUTHEAST_ASIA = /^Asia\/(Bangkok|Jakarta|Pontianak|Makassar|Jayapura|Manila|Singapore|Kuala_Lumpur|Kuching|Ho_Chi_Minh|Saigon|Phnom_Penh|Vientiane|Yangon|Rangoon|Brunei|Dili)$/;
+export function regionForTimeZone(tz) {
+  const z = String(tz || '');
+  if (WEST_ASIA.test(z)) return 'westAsia';
+  if (z.startsWith('Europe/') || /^Atlantic\/(Reykjavik|Canary|Madeira|Azores|Faroe|Faeroe)$/.test(z)) return 'europe';
+  if (SOUTH_AMERICA.test(z)) return 'southAmerica';
+  if (z.startsWith('America/') || z.startsWith('US/') || z.startsWith('Canada/') || z === 'Pacific/Honolulu') return 'northAmerica';
+  if (z.startsWith('Africa/')) return 'africa';
+  if (SOUTH_ASIA.test(z)) return 'southAsia';
+  if (EAST_ASIA.test(z)) return 'eastAsia';
+  if (SOUTHEAST_ASIA.test(z)) return 'southeastAsia';
+  if (z.startsWith('Australia/') || /^Pacific\/(Auckland|Chatham|Fiji|Port_Moresby|Noumea|Guam)$/.test(z)) return 'oceania';
+  if (z.startsWith('Asia/')) return 'asia';
+  return 'europe'; // UTC, unknown: where most spaces are today
+}
+export function visitorTimeZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+export function landingZoom(width, height, span = REGIONS.europe.span) {
   const side = Math.min(width || 0, (height || 0) * 1.6);
   if (!(side > 0)) return 4;
-  const z = Math.log2((side * 360) / (512 * LANDING_SPAN_LON));
+  const z = Math.log2((side * 360) / (512 * span));
   return Math.min(LANDING_MAX_ZOOM, Math.max(LANDING_MIN_ZOOM, Math.round(z * 100) / 100));
 }
-export function landingCamera(width, height) {
-  return { center: [...LANDING_CENTER], zoom: landingZoom(width, height), pitch: LANDING_PITCH, bearing: 0 };
+export function landingCamera(width, height, tz = visitorTimeZone()) {
+  const r = REGIONS[regionForTimeZone(tz)];
+  return { center: [...r.center], zoom: landingZoom(width, height, r.span), pitch: LANDING_PITCH, bearing: 0 };
 }
 
 // Parameters that mean "show me this place or this slice": no descent from space for these.
@@ -52,7 +87,10 @@ export function shouldDescend({ isEmbed, reducedMotion, search }) {
 }
 
 // Where the descent starts: a little further out and turned away, so it settles into the overview.
-export function descentStart(cam, minZoom = GLOBE_MIN_ZOOM) {
+// cam is the camera the descent starts from (the whole planet); pass the landing camera's centre
+// as "toward" so the planet turns toward the visitor's region as it comes closer.
+export function descentStart(cam, minZoom = GLOBE_MIN_ZOOM, toward = null) {
+  if (toward) cam = { ...cam, center: [toward[0], Math.max(-30, Math.min(30, toward[1] - 15))] };
   return { center: [cam.center[0] - 35, cam.center[1] - 5], zoom: Math.max(minZoom, cam.zoom - 0.7), pitch: 0, bearing: 0 };
 }
 

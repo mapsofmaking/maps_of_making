@@ -1,7 +1,7 @@
 // node --test: the globe view's camera and edge-case rules (web/js/globe.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { overviewZoom, overviewCamera, landingZoom, landingCamera, LANDING_CENTER, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM } from '../js/globe.js';
+import { overviewZoom, overviewCamera, landingZoom, landingCamera, LANDING_CENTER, regionForTimeZone, REGIONS, isDeepLink, shouldDescend, descentStart, embedBboxUseful, GLOBE_MIN_ZOOM, GLOBE_MAX_ZOOM } from '../js/globe.js';
 
 test('the overview zoom fits the planet on a phone and a desktop', () => {
   assert.equal(overviewZoom(1440, 900), GLOBE_MAX_ZOOM);
@@ -47,7 +47,22 @@ test('the landing view is low orbit over Europe, the same slice on every screen'
   assert.ok(landingZoom(2560, 1440) > landingZoom(1176, 784));  // a wider screen zooms in to show the same span
   assert.ok(landingZoom(390, 844) >= 2.5);                       // a phone still lands on Europe, not the whole planet
   assert.equal(landingZoom(0, 0), 4);
-  const c = landingCamera(1440, 900);
+  const c = landingCamera(1440, 900, 'Europe/Brussels');
   assert.deepEqual(c.center, LANDING_CENTER);
   assert.ok(c.zoom > 3 && c.zoom <= 5 && c.pitch > 0);
+});
+
+test('the landing region comes from the browser time zone', () => {
+  const cases = { 'Europe/Brussels': 'europe', 'Atlantic/Reykjavik': 'europe', 'Europe/Istanbul': 'westAsia',
+    'America/New_York': 'northAmerica', 'America/Mexico_City': 'northAmerica', 'America/Sao_Paulo': 'southAmerica',
+    'America/Argentina/Buenos_Aires': 'southAmerica', 'Africa/Nairobi': 'africa', 'Asia/Dubai': 'westAsia',
+    'Asia/Kolkata': 'southAsia', 'Asia/Tokyo': 'eastAsia', 'Asia/Jakarta': 'southeastAsia', 'Australia/Sydney': 'oceania',
+    'Pacific/Auckland': 'oceania', 'Asia/Novosibirsk': 'asia', 'UTC': 'europe', '': 'europe' };
+  for (const [tz, want] of Object.entries(cases)) assert.equal(regionForTimeZone(tz), want, tz);
+  assert.deepEqual(landingCamera(1440, 900, 'Asia/Tokyo').center, REGIONS.eastAsia.center);
+});
+test('the descent starts over the visitor region, from the whole planet', () => {
+  const s = descentStart({ center: [10, 28], zoom: 1.6 }, 1, [-97, 40]);
+  assert.equal(s.center[0], -97 - 35);
+  assert.equal(s.zoom, 1);
 });
