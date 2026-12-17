@@ -16,6 +16,7 @@ import httpx
 import pycountry
 import yaml
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from geopy.geocoders import Nominatim
@@ -76,6 +77,25 @@ async def _heartbeat_job():
     except Exception as e:
         logger.exception("[heartbeat] tick failed: %s", e)
     _last_heartbeat_completed = datetime.now(timezone.utc)
+
+
+async def run_directory_watch(dry_run: bool = False) -> dict:
+    """One pass of the SpaceAPI directory watcher (scripts/watch_spaceapi.py: add new, flag leavers, never delete).
+    The map is rebuilt when it changed anything. The script is mounted into the container beside seed_spaceapi.py."""
+    import watch_spaceapi  # scripts/ is on sys.path (SCRIPTS_DIR); not at import time, so a missing mount cannot stop the app
+    cfg = get_config().get("directory_watch") or {}
+    report = await asyncio.to_thread(
+        watch_spaceapi.run_watch, OXIGRAPH_ENDPOINT, dry_run=dry_run, max_new=int(cfg.get("max_new_per_run", 100)))
+    if not dry_run and (report["seeded"] or report["left"] or report["returned"]):
+        await _rematerialize_geojson()
+    return report
+
+
+async def _directory_watch_job():
+    try:
+        await run_directory_watch()
+    except Exception as e:
+        logger.exception("[directory-watch] failed: %s", e)
 
 
 async def _query_all_claimed_spaces(oxigraph_endpoint: str) -> list[dict]:
@@ -440,8 +460,19 @@ async def lifespan(app: FastAPI):
             id="heartbeat",
             replace_existing=True,
         )
+        watch = cfg.get("directory_watch") or {}
+        if watch.get("enabled", False):
+            _scheduler.add_job(
+                _directory_watch_job,
+                CronTrigger(hour=int(watch.get("hour_utc", 4)), minute=int(watch.get("minute", 30)), timezone="UTC"),
+                id="directory-watch",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
         _scheduler.start()
-        logger.info("APScheduler started — heartbeat every %ds", interval)
+        logger.info("APScheduler started — heartbeat every %ds%s", interval,
+                    ", SpaceAPI directory watch daily" if watch.get("enabled", False) else "")
     except Exception as e:
         logger.error("APScheduler failed to start: %s", e)
     yield
@@ -1108,6 +1139,17 @@ async def heartbeat_run():
     dispatched = await run_heartbeat_tick(OXIGRAPH_ENDPOINT)
     _last_heartbeat_completed = datetime.now(timezone.utc)
     return {"status": "ok", "dispatched": dispatched}
+
+
+@app.post("/api/directory-watch/run")
+async def directory_watch_run(dry_run: bool = False):
+    """Run the SpaceAPI directory watcher now (the daily job's body). `?dry_run=true` only reports."""
+    try:
+        return {"status": "ok", **(await run_directory_watch(dry_run=dry_run))}
+    except ImportError as e:
+        raise HTTPException(status_code=503, detail={"error": "watcher_not_installed", "message": str(e)})
+    except (httpx.HTTPError, RuntimeError) as e:
+        raise HTTPException(status_code=502, detail={"error": "directory_unreachable", "message": str(e)})
 
 
 @app.post("/api/rematerialize")

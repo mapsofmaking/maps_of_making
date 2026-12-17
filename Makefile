@@ -6,7 +6,7 @@
 REMOTE      ?= mom
 REMOTE_APP  ?= /srv/mom-map
 
-.PHONY: deploy ontology-pull sync sync-app sync-gateway publish startdev rebuild seed-spaceapi seed-bundle bundle-to-csv csv-to-bundle heartbeat devdeploy reset vps-rebuild vps-seed vps-reset help endpoint load-ontology vps-load-ontology vps-load-suppliers suppliers-csv suppliers-geocode suppliers-ttl
+.PHONY: deploy ontology-pull sync sync-app sync-gateway publish startdev rebuild seed-spaceapi watch-spaceapi seed-bundle bundle-to-csv csv-to-bundle heartbeat devdeploy reset vps-rebuild vps-seed vps-reset help endpoint load-ontology vps-load-ontology vps-load-suppliers suppliers-csv suppliers-geocode suppliers-ttl
 .PHONY: mac-up mac-down mac-init mac-reset mac-heartbeat mac-test
 .PHONY: c-reset c-activate c-demo c-all
 .PHONY: ca-reachable ca-timeout ca-dns-fail ca-http-error caxis-a
@@ -156,6 +156,7 @@ help:
 	@echo "make startdev      — start local stack without rebuilding"
 	@echo "make rebuild       — full local cycle: down → build → up + health wait"
 	@echo "make seed-spaceapi — import directory.spaceapi.io federation directory (~244 spaces)"
+	@echo "make watch-spaceapi [DRY=1] — add spaces new in the SpaceAPI directory, flag the ones that left (daily in link-handler)"
 	@echo "make seed-bundle BUNDLE=… NETWORK=… [SOURCE=…] — seed local Path B bundle (grey/claimable pins, no endpoint)"
 	@echo "make bundle-to-csv BUNDLE=… CSV=… — dump a messy bundle to a curation CSV"
 	@echo "make csv-to-bundle CSV=… BUNDLE=… — convert a curated CSV to a seed bundle"
@@ -211,6 +212,14 @@ heartbeat:
 seed-spaceapi:
 	source venv/bin/activate && python scripts/seed_spaceapi.py --list "$(LIST)" --network "$(NETWORK)" --force
 	$(MAKE) heartbeat
+
+## The daily SpaceAPI directory watch, by hand: new spaces seeded, leavers flagged, nothing deleted.
+## link-handler runs it by itself every day (config.yaml directory_watch); DRY=1 only reports.
+##   make watch-spaceapi DRY=1
+DRY ?=
+watch-spaceapi:
+	source venv/bin/activate && python scripts/watch_spaceapi.py $(if $(DRY),--dry-run,)
+	$(if $(DRY),,$(MAKE) heartbeat)
 
 ## CSV pivot for batch imports (see docs/how-to/import-a-space-batch.md). Curate a clean CSV
 ## by hand, then convert to a canonical bundle — we don't auto-parse messy sources.
