@@ -1,0 +1,43 @@
+# Changelog
+
+What changed for the people who use the map, newest first. Versions follow the badge next to the
+logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
+
+## 0.3.0 — 2026-12-17
+
+### Added
+- **Globe view** (#131): the map opens from space and comes down over the visitor's own part of
+  the world, chosen from the browser's time zone (nothing is sent anywhere). The logo goes back
+  there; zooming out shows the whole planet.
+- **Find, redesigned**: one search bar with two modes.
+  - **Places** finds spaces, cities, countries (by name or code, in many languages) and networks,
+    tolerating typos and accents.
+  - **Capabilities** is a grid of 27 capabilities whose counts follow the map view. `#laser`
+    jumps to one; "laser cutting near Gent" works too.
+  - Favourites come first. The list shows the spaces in view, nearest first, with no 200-row cap.
+  - `/` or Ctrl+K opens Find; on phones it is a bottom sheet.
+- A space listed by a network but not registered says so ("Listed by VOW, not yet registered"),
+  with a Register button.
+- An offline notice ("Offline: data from …") when the data comes from the browser's cache.
+- Specialties are mapped to the 27 capabilities of the ontology. Missing countries are filled in
+  from the map position. A daily check of the SpaceAPI directory adds new hackerspaces and flags
+  those that left.
+
+### Changed
+- The map is calmer: it no longer redraws itself while idle, and the "open now" pulse rests
+  between beats and stops under reduced motion or when no open space is in view.
+- One set of status words everywhere. A space with no news for two years is "silent", not
+  "Permanently closed".
+- Network names are readable ("Verbund Offener Werkstätten", not "vow").
+- Email and phone contacts open the mail app or dialler instead of copying.
+- Lighter loading: a slim list of spaces, with the details fetched when a card opens;
+  precompressed files; fonts served from our own server, with no requests to Google.
+- The page can be zoomed (accessibility).
+
+### Removed
+- Test entries are hidden from the public map.
+- The "demo" label, the roadmap on the loading screen and the fake live dot on "Ask the map".
+
+## 0.2 — before 2026-12-17
+
+The demo map, up to commit `83eaadf`. No changelog was kept before 0.3.0.
