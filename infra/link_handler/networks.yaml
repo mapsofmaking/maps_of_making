@@ -3,8 +3,9 @@
 # this file is the fallback for the rest. Key: the slug in urn:mak:network/<slug>.
 fabnet: Fab Lab Network
 vow: Verbund Offener Werkstätten
-spaceapi: SpaceAPI hackerspaces
+spaceapi: SpaceAPI
 fabtafel: FabTafel
+rfb: Réseau des Fablabs Bruxellois
 repaircafe: Repair Café
 vulca: VULCA
 maakbib: MaakBib

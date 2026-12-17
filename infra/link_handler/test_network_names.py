@@ -98,3 +98,20 @@ def test_every_network_is_named_and_counted(tmp_path):
                                "registered": 1, "listed": 1}
     # the network's own feature carries the display name; the name its file gave is kept
     assert network["properties"]["name"] == "MaakBib" and network["properties"]["file_name"] == "maakbib"
+
+
+def test_the_names_in_networks_yaml_are_the_networks_own():
+    """Checked against each network's own site (2026-12-17): fabfoundation.org "Fab Lab Network", spaceapi.io "SpaceAPI",
+    offene-werkstaetten.org "Verbund Offener Werkstätten", vulca.eu "VULCA", repaircafe.org "Repair Café",
+    fablabs.brussels "Réseau des Fablabs Bruxellois" (RFB)."""
+    import yaml
+    from network_names import NAMES_FILE
+
+    curated = yaml.safe_load(NAMES_FILE.read_text(encoding="utf-8"))
+    assert curated["fabnet"] == "Fab Lab Network"
+    assert curated["spaceapi"] == "SpaceAPI"
+    assert curated["vow"] == "Verbund Offener Werkstätten"
+    assert curated["fabtafel"] == "FabTafel"
+    assert curated["vulca"] == "VULCA"
+    assert curated["repaircafe"] == "Repair Café"
+    assert curated["rfb"] == "Réseau des Fablabs Bruxellois"
