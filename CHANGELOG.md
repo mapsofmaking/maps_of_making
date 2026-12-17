@@ -36,7 +36,9 @@ logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
 
 ### Removed
 - Test entries are hidden from the public map.
-- The "demo" label, the roadmap on the loading screen and the fake live dot on "Ask the map".
+- The "demo" label, the roadmap on the loading screen (it now just says "unrolling the map…") and the
+  fake live dot on "Ask the map".
+- The made-up "40" on the Find button before the real count arrives.
 
 ## 0.2 — before 2026-12-17
 
