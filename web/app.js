@@ -1133,6 +1133,21 @@ function glyphColorExpr(surface) {
     return [];
   }
 
+  // mailto: for an email handle (SpaceAPI's email, ml, issue_mail), tel: for a phone one; else null.
+  const _EMAIL_RE = /^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/;
+  function _contactHref(type, value) {
+    const v = String(value || '').trim();
+    if (/^(mailto|tel):/i.test(v)) return v;
+    const t = String(type || '').toLowerCase();
+    if (['email', 'ml', 'issue_mail'].includes(t) && _EMAIL_RE.test(v)) return 'mailto:' + v;
+    if ((t === 'phone' || t.startsWith('phone_')) && /^\+?[\d\s\-.()/]{5,}$/.test(v)) {
+      // "+32 (0)2 …": the (0) is dialled only from inside the country, never after the +32.
+      const num = v.startsWith('+') ? v.replace(/\(0\)/g, '') : v;
+      return 'tel:' + num.replace(/[\s()/]/g, '');
+    }
+    return null;
+  }
+
   // ───────────────────────────── detail drawer
   function renderDetail() {
     const body = $('#detail-body');
@@ -1260,16 +1275,20 @@ function glyphColorExpr(surface) {
       // Contact — always rendered
       factsKids.push(el('span', { class: 'sp-fact-key' }, ['Contact']));
       const hasContact = _contactHandles(s.contact).length > 0;
-      // Each handle: its picto; a link opens (http(s) only), anything else is copied.
+      // Each handle: its picto; a link opens (http(s) in a new tab, an email address in the mail app,
+      // a phone number in the dialler), anything else (IRC, Matrix, a handle) is copied.
       const channelsFor = (contact) => {
         const channelsDiv = el('div', { class: 'sp-channels' });
         for (const { type, value } of _contactHandles(contact)) {
           const opens = /^https?:\/\//i.test(value);
+          const dial = _contactHref(type, value);
           const btn = el('button', { class: 'sp-channel', title: `${type}: ${value}`, 'aria-label': `${type}: ${value}`, type: 'button' }, []);
           btn.appendChild(_contactChannel(type));
           btn.addEventListener('click', () => {
             if (opens) {
               window.open(value, '_blank', 'noopener');
+            } else if (dial) {
+              window.location.href = dial;
             } else {
               navigator.clipboard.writeText(value).then(() => {
                 btn.textContent = '✓';
