@@ -212,6 +212,9 @@
   }
 
   let map;
+  // True once the style is parsed and layers can be added. Not map.isStyleLoaded(): that stays
+  // false while any tile is loading, so a filter changed mid-pan would be dropped.
+  let _styleReady = false;
   function initMap() {
     // Story 5.0 AC5 — viewport-first: read ?lat/?lon BEFORE constructing the map so the
     // first tile fetch is the local area (no flyTo on cold load). Absent → world overview.
@@ -257,16 +260,22 @@
       ld.style.opacity = '0';
       setTimeout(() => ld.remove(), 320);
     };
-    // Idempotent ready(): safe to call from styledata, load, or the fallback timeout.
-    // styledata fires when the style is parsed (before tiles), so the loader dismisses early
-    // and markers render; load fires again once tiles are painted for a clean re-render.
-    let readyFired = false;
+    // First paint runs once. style.load fires when the style is parsed (before tiles), so the
+    // loader goes and the spaces appear early; load and the 1.5 s fallback only cover a style
+    // event that came first or tiles that are blocked or very slow.
+    // No permanent styledata handler: every setPaintProperty (the beacon's included) fires
+    // styledata, and a handler there rebuilt the whole layer and the Find list while idle.
+    let readyFired = false, layersFired = false;
     const ready = () => {
       if (!readyFired) { readyFired = true; map.resize(); dismissLoader(); }
-      try { refreshSpacesLayer(); } catch {}
+      if (!_styleReady && map.isStyleLoaded()) _styleReady = true;
+      if (_styleReady && !layersFired) {
+        layersFired = true;
+        try { refreshSpacesLayer(); } catch (e) { console.error('[initMap] first paint failed:', e); }
+      }
     };
-    map.on('styledata', ready);
-    map.on('load', ready);
+    map.once('style.load', () => { _styleReady = true; ready(); });
+    map.once('load', ready);
     // Fallback: tiles blocked or very slow.
     setTimeout(ready, 1500);
 
@@ -375,7 +384,7 @@ function glyphColorExpr(surface) {
 
   // Idempotent — safe to call after every setStyle (which wipes custom sources/layers).
   function ensureSpacesLayers() {
-    if (!map || !map.getStyle()) return false;
+    if (!map || !_styleReady) return false;
     const surface = currentSurface();
     if (!map.getSource('spaces')) {
       map.addSource('spaces', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
@@ -459,7 +468,7 @@ function glyphColorExpr(surface) {
   // The one entry point replacing renderMarkers(): ensure layers exist, push fresh data,
   // re-apply paint + selection. Safe to call before the style is loaded (no-op until ready).
   function refreshSpacesLayer() {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !_styleReady) return;
     if (!ensureSpacesLayers()) return;
     const fc = buildFeatureCollection(filteredSpaces());
     const src = map.getSource('spaces');
