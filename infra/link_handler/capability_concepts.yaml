@@ -1,0 +1,50 @@
+# The capabilities a space can be found by: the ontology's activity concepts that scripts/activity_map.yaml
+# maps words to (ontology/mom.ttl, mom:ActivityScheme). The materializer sends them to the map as
+# `capability_concepts`, so the map draws the Capabilities grid without reading the ontology.
+#
+# id      the concept's local name, the value in a space's `capabilities`
+# label   rdfs:label, what a person reads
+# slug    skos:prefLabel, the plain word
+# group   the broader concept's id (grouped in `groups`), "" when it has none
+#
+# test_capability_concepts.py checks this file against the ontology and the dictionary, so a concept
+# added to either one cannot go missing here.
+groups:
+  Arts: Arts
+  Crafts: Crafts
+  DigitalFabrication: Digital Fabrication
+  Games: Games
+  RepairAndReuse: Repair & Reuse
+  Science: Science
+  SoftwareAndAI: Software & AI
+  Electronics: Electronics
+  Textiles: Textiles
+  Metalworking: Metalworking
+concepts:
+  BicycleRepair: {label: Bicycle Repair, slug: bicycle-repair, group: RepairAndReuse}
+  Biology: {label: Biology, slug: biology, group: Science}
+  CNC: {label: CNC Machining, slug: cnc, group: DigitalFabrication}
+  Ceramics: {label: Ceramics, slug: ceramics, group: Crafts}
+  DigitalMedia: {label: Digital Media, slug: digital-media, group: Arts}
+  Electronics: {label: Electronics, slug: electronics, group: ""}
+  EmbeddedSystems: {label: Embedded Systems, slug: embedded-systems, group: Electronics}
+  Embroidery: {label: Embroidery, slug: embroidery, group: Textiles}
+  FoodProduction: {label: Food Production, slug: food-production, group: ""}
+  GameDesign: {label: Game Design, slug: game-design, group: Games}
+  LaserCutting: {label: Laser Cutting, slug: laser-cutting, group: DigitalFabrication}
+  Metalworking: {label: Metalworking, slug: metalworking, group: Crafts}
+  PCBFabrication: {label: PCB Fabrication, slug: pcb-fabrication, group: Electronics}
+  Painting: {label: Painting, slug: painting, group: Arts}
+  Photography: {label: Photography, slug: photography, group: Arts}
+  Plastics: {label: Plastics Processing, slug: plastics, group: Crafts}
+  Printing: {label: Printing, slug: printing, group: Arts}
+  Programming: {label: Programming, slug: programming, group: SoftwareAndAI}
+  RepairAndReuse: {label: Repair & Reuse, slug: repair-and-reuse, group: ""}
+  Stonework: {label: Stonework, slug: stonework, group: Crafts}
+  Textiles: {label: Textiles, slug: textiles, group: Crafts}
+  ThreeDPrinting: {label: 3D Printing, slug: 3d-printing, group: DigitalFabrication}
+  Turning: {label: Turning (Lathe), slug: turning, group: DigitalFabrication}
+  VacuumForming: {label: Vacuum Forming, slug: vacuum-forming, group: DigitalFabrication}
+  VinylCutting: {label: Vinyl Cutting, slug: vinyl-cutting, group: DigitalFabrication}
+  Welding: {label: Welding, slug: welding, group: Metalworking}
+  Woodworking: {label: Woodworking, slug: woodworking, group: Crafts}
