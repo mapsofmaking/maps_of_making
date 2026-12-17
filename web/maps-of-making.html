@@ -136,7 +136,7 @@
   /* Pins — riso sticker style */
   .pin-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--rule);
     display: inline-block; box-shadow: 2px 2px 0 var(--ink); flex-shrink: 0; position: relative; }
-  .pin-swatch.seeded { background: #A89F94; }
+  .pin-swatch.seeded { background: #555560; } /* = LADDER.depth.seeded in app.js, the colour the map draws */
   .pin-swatch.confirmed { background: #378ADD; }
   .pin-swatch.open { background: #5DCAA5; }
   .pin-swatch.shut { background: #1D9E75; }
@@ -356,6 +356,8 @@
   .legend h4 { margin: 0 0 4px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px;
     text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
   .legend .row { display: flex; align-items: center; gap: 8px; }
+  /* Find opens over the legend's corner: the legend steps aside (to the drawer's right). */
+  @media (min-width: 768px) { body.find-open .legend { transform: translateX(374px); } }
 
 
   /* Empty / loading */
@@ -462,7 +464,7 @@
 
   /* Reduce motion */
   @media (prefers-reduced-motion: reduce) {
-    .drawer, .search-drawer, .bot-drawer { transition: none !important; }
+    .drawer, .search-drawer, .bot-drawer, .legend { transition: none !important; }
   }
 
   /* Map canvas — no filter; grayscale tile style handles the muted background. */

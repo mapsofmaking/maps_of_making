@@ -2049,6 +2049,8 @@ function glyphColorExpr(surface) {
     $('#btn-bot').setAttribute('aria-expanded', isDrawerOpen('bot') ? 'true' : 'false');
     // When bot drawer is open, hide the FAB
     $('#btn-bot').style.display = isDrawerOpen('bot') ? 'none' : 'flex';
+    // The legend moves out from under Find (see .find-open in the stylesheet).
+    document.body.classList.toggle('find-open', isDrawerOpen('find'));
   }
 
   function wireUI() {
