@@ -91,3 +91,16 @@
 "biologie": "https://mapsofmaking.org/ns/mom#Biology"
 "céramique": "https://mapsofmaking.org/ns/mom#Ceramics"
 "ceramique": "https://mapsofmaking.org/ns/mom#Ceramics"
+
+# Words the data already uses (seed lists, 2026-12): the ontology's own slugs and the plain singulars
+"plastics": "https://mapsofmaking.org/ns/mom#Plastics"
+"stone": "https://mapsofmaking.org/ns/mom#Stonework"
+"stonework": "https://mapsofmaking.org/ns/mom#Stonework"
+"biology-chemistry": "https://mapsofmaking.org/ns/mom#Biology"
+"metal": "https://mapsofmaking.org/ns/mom#Metalworking"
+"textile": "https://mapsofmaking.org/ns/mom#Textiles"
+"media": "https://mapsofmaking.org/ns/mom#DigitalMedia"
+"digital embroidery": "https://mapsofmaking.org/ns/mom#Embroidery"
+"digital knitting": "https://mapsofmaking.org/ns/mom#Textiles"
+"kniterate": "https://mapsofmaking.org/ns/mom#Textiles"
+"repair-and-reuse": "https://mapsofmaking.org/ns/mom#RepairAndReuse"
