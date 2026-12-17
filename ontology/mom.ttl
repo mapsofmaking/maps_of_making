@@ -48,6 +48,13 @@ mom:confirmedAt
   rdfs:domain mom:Space ;
   rdfs:range xsd:dateTime .
 
+mom:leftDirectoryAt
+  a owl:DatatypeProperty ;
+  rdfs:label "Left Directory At" ;
+  rdfs:comment "Timestamp (ISO 8601) when a space seeded from a public directory (today the SpaceAPI directory, directory.spaceapi.io) was first found missing from it by the daily directory watch. The space is not removed: its own endpoint may still answer, and the heartbeat keeps judging its freshness. The statement is withdrawn when the space reappears in the directory. Absent for spaces that never came from a directory. Written by the map's directory watch (scripts/watch_spaceapi.py) in the space's own graph. Declared 2026-12-17; in use since map v0.3.0." ;
+  rdfs:domain mom:Space ;
+  rdfs:range xsd:dateTime .
+
 mom:dynamicState
   a owl:DatatypeProperty ;
   rdfs:label "Dynamic State" ;
