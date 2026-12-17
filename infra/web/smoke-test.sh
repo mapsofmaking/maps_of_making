@@ -68,6 +68,23 @@ header "'unsafe-eval'" -H Host:mothersand.mapsofmaking.org $W/
 header 'Access-Control-Allow-Origin: *' $W/sparql/query
 header 'X-Content-Type-Options: nosniff' $W/
 
+# Precompressed copies are sent as they are: the .gz differs from the plain file on purpose.
+docker exec smoke-web sh -c 'mkdir -p /srv/data && echo "{\"from\":\"plain\"}" > /srv/data/probe.json && echo "{\"from\":\"precompressed\"}" | gzip > /srv/data/probe.json.gz'
+header 'Content-Encoding: gzip' -H 'Accept-Encoding: gzip' $W/data/probe.json
+if $CURL --compressed -H 'Accept-Encoding: gzip' $W/data/probe.json | grep -qF precompressed; then echo "ok   precompressed copy served"; else echo "FAIL precompressed copy not served"; fail=1; fi
+if $CURL $W/data/probe.json | grep -qF plain; then echo "ok   plain file when no encoding is asked"; else echo "FAIL plain file"; fail=1; fi
+
+# The map's modules, fonts and service worker are in the image; its tests are not.
+status 200 $W/app.js
+status 200 $W/js/map.js
+header 'Content-Type: text/javascript' $W/js/freshness.js
+status 200 $W/sw.js
+status 200 $W/fonts/fonts.css
+status 200 $W/fonts/inter-tight-latin.woff2
+status 404 $W/test/freshness.test.js
+header 'Cache-Control: public, max-age=31536000, immutable' $W/fonts/inter-tight-latin.woff2
+header 'Cache-Control: no-cache' $W/app.js
+
 status 200 $W/ns/mom
 status 200 $W/ns/iop
 status 200 $W/ns/crosswalks/mom-to-okw

@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import unicodedata
-import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +16,7 @@ import httpx
 import pycountry
 import yaml
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from geopy.geocoders import Nominatim
@@ -39,6 +39,10 @@ from spaceapi_extract.turtle import safe_iri
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config
+from capabilities import load_vocabulary, write_review
+from materialize import enrich_features
+from network_names import NetworkNames
+from outputs import write_documents
 from snapshot_store import mint_observed_at, write_snapshot, read_accounts, read_last_ok_observed_at, read_snapshot
 from source import as_spaceapi, fetch_source, non_public_host, snapshot_parts
 from read_record import read_record
@@ -73,6 +77,25 @@ async def _heartbeat_job():
     except Exception as e:
         logger.exception("[heartbeat] tick failed: %s", e)
     _last_heartbeat_completed = datetime.now(timezone.utc)
+
+
+async def run_directory_watch(dry_run: bool = False) -> dict:
+    """One pass of the SpaceAPI directory watcher (scripts/watch_spaceapi.py: add new, flag leavers, never delete).
+    The map is rebuilt when it changed anything. The script is mounted into the container beside seed_spaceapi.py."""
+    import watch_spaceapi  # scripts/ is on sys.path (SCRIPTS_DIR); not at import time, so a missing mount cannot stop the app
+    cfg = get_config().get("directory_watch") or {}
+    report = await asyncio.to_thread(
+        watch_spaceapi.run_watch, OXIGRAPH_ENDPOINT, dry_run=dry_run, max_new=int(cfg.get("max_new_per_run", 100)))
+    if not dry_run and (report["seeded"] or report["left"] or report["returned"]):
+        await _rematerialize_geojson()
+    return report
+
+
+async def _directory_watch_job():
+    try:
+        await run_directory_watch()
+    except Exception as e:
+        logger.exception("[directory-watch] failed: %s", e)
 
 
 async def _query_all_claimed_spaces(oxigraph_endpoint: str) -> list[dict]:
@@ -437,8 +460,19 @@ async def lifespan(app: FastAPI):
             id="heartbeat",
             replace_existing=True,
         )
+        watch = cfg.get("directory_watch") or {}
+        if watch.get("enabled", False):
+            _scheduler.add_job(
+                _directory_watch_job,
+                CronTrigger(hour=int(watch.get("hour_utc", 4)), minute=int(watch.get("minute", 30)), timezone="UTC"),
+                id="directory-watch",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
         _scheduler.start()
-        logger.info("APScheduler started — heartbeat every %ds", interval)
+        logger.info("APScheduler started — heartbeat every %ds%s", interval,
+                    ", SpaceAPI directory watch daily" if watch.get("enabled", False) else "")
     except Exception as e:
         logger.error("APScheduler failed to start: %s", e)
     yield
@@ -460,7 +494,7 @@ SELECT ?spaceUri ?type ?name ?latitude ?longitude
        ?street ?postcode ?city ?country ?address ?countryCode ?timeZone
        ?website ?profileUrl ?endpointUrl ?openNow ?lastOpenChange
        ?source ?openingHours ?description ?logo ?contactJson ?updatedAt
-       ?subset ?nextUnlock
+       ?subset ?nextUnlock ?directoryLeftAt
        (GROUP_CONCAT(DISTINCT ?specialty; separator="|") AS ?specialties)
        (GROUP_CONCAT(DISTINCT STR(?memberOf); separator="|") AS ?networkMemberships)
        (GROUP_CONCAT(DISTINCT ?area; separator="\u001e") AS ?areasServed)
@@ -502,6 +536,8 @@ WHERE {
       OPTIONAL { ?spaceUri mom:lastOpenChange ?lastOpenChange }
       OPTIONAL { ?spaceUri mom:subset ?subset }
       OPTIONAL { ?spaceUri mom:nextUnlock ?nextUnlock }
+      # Seeded from the SpaceAPI directory, and gone from it since (directory_watch.py): flagged, never deleted.
+      OPTIONAL { ?spaceUri mom:leftDirectoryAt ?directoryLeftAt }
       # An area served (2026-11-19): a node with its code and name, or a bare code (the first shape).
       # "code<US>name", the areas joined by <RS>: control characters never in a cleaned name.
       OPTIONAL {
@@ -550,7 +586,7 @@ GROUP BY ?spaceUri ?type ?name ?latitude ?longitude
          ?street ?postcode ?city ?country ?address ?countryCode ?timeZone
          ?website ?profileUrl ?endpointUrl ?openNow ?lastOpenChange
          ?source ?openingHours ?description ?logo ?contactJson ?updatedAt
-         ?subset ?nextUnlock
+         ?subset ?nextUnlock ?directoryLeftAt
 ORDER BY ?spaceUri"""
 
 class UrlRequest(BaseModel):
@@ -884,8 +920,9 @@ def _binding_to_feature(b: dict) -> Optional[dict]:
 
     updated_at = b.get("updatedAt", {}).get("value")
     last_open_change = b.get("lastOpenChange", {}).get("value")
+    directory_left_at = b.get("directoryLeftAt", {}).get("value")
 
-    return {
+    feature = {
         "type": "Feature",
         "geometry": {"type": "Point", "coordinates": [lon, lat]} if lat is not None else None,
         "properties": {
@@ -925,6 +962,10 @@ def _binding_to_feature(b: dict) -> Optional[dict]:
             "last_fetch_error": None,   # Human-readable failure reason when last_fetch_status='unreachable'
         },
     }
+    if directory_left_at:
+        # Only when set: a seeded space the SpaceAPI directory no longer lists. Never deleted, only flagged.
+        feature["properties"]["directory_left_at"] = directory_left_at
+    return feature
 
 
 def _link_networks(features: list[dict]) -> list[dict]:
@@ -1047,24 +1088,40 @@ async def _rematerialize_geojson_locked() -> None:
     thresholds = _load_thresholds_from_config()
     generated_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
+    # What every client should be given, not left for the map to repair: countries, capability concepts,
+    # listed-or-registered, test flags, network names (materialize.py). Off the event loop: it reads
+    # a pod's collective.ttl once a day and the compression below is CPU.
+    try:
+        accounts = read_accounts()
+    except Exception as e:  # an unreadable store must not stop the map: provenance falls back to the file's address
+        logger.warning("[materialize] accounts not read (%s): provenance guessed from addresses", e)
+        accounts = None
+    extras = await asyncio.to_thread(
+        enrich_features, features, load_vocabulary(), NetworkNames(), accounts,
+        (get_config().get("test_entries") or {}).get("ids") or [],
+    )
+    review = extras.pop("review")
+
     geojson = {
         "type": "FeatureCollection",
         "generated_at": generated_at,
         "thresholds": thresholds,
+        **extras,
         "features": features,
     }
 
     out_path = Path(GEOJSON_OUTPUT)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    # Per-run temp name: replace() is atomic, but a shared temp path is not — a second
-    # writer truncating it mid-flight would publish a torn file to the map.
-    tmp_path = out_path.with_suffix(f".{uuid.uuid4().hex}.tmp")
-    try:
-        tmp_path.write_text(json.dumps(geojson, indent=2))
-        tmp_path.replace(out_path)
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    # spaces.geojson (as ever), spaces.index.json and spaces.detail.json, one generated_at, each with
+    # .zst/.br/.gz copies for Caddy's precompressed file_server. Per-run temp names, atomic replaces (outputs.py):
+    # a second writer must not publish a torn file to the map.
+    await asyncio.to_thread(write_documents, out_path, geojson)
+    write_review(review, _review_path(), generated_at)
     logger.info("rematerialized %d spaces → %s", len(features), out_path)
+
+
+def _review_path() -> Path:
+    """Words no capability concept answers (capabilities.py): private, beside the snapshot store, not under web/."""
+    return Path(os.getenv("CAPABILITIES_REVIEW") or Path(os.getenv("SNAPSHOT_DB_PATH") or "/app/tasks/snapshot_store.db").parent / "capabilities_review.json")
 
 
 _SPACE_ID_RE = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
@@ -1082,6 +1139,17 @@ async def heartbeat_run():
     dispatched = await run_heartbeat_tick(OXIGRAPH_ENDPOINT)
     _last_heartbeat_completed = datetime.now(timezone.utc)
     return {"status": "ok", "dispatched": dispatched}
+
+
+@app.post("/api/directory-watch/run")
+async def directory_watch_run(dry_run: bool = False):
+    """Run the SpaceAPI directory watcher now (the daily job's body). `?dry_run=true` only reports."""
+    try:
+        return {"status": "ok", **(await run_directory_watch(dry_run=dry_run))}
+    except ImportError as e:
+        raise HTTPException(status_code=503, detail={"error": "watcher_not_installed", "message": str(e)})
+    except (httpx.HTTPError, RuntimeError) as e:
+        raise HTTPException(status_code=502, detail={"error": "directory_unreachable", "message": str(e)})
 
 
 @app.post("/api/rematerialize")

@@ -192,6 +192,8 @@ services:
       - ../web/data:/app/web_data
       - ../scripts/activity_map.yaml:/app/scripts/activity_map.yaml:ro
       - ../scripts/spaceapi_extract:/app/scripts/spaceapi_extract:ro
+      - ../scripts/seed_spaceapi.py:/app/scripts/seed_spaceapi.py:ro      # the directory watcher seeds with it
+      - ../scripts/watch_spaceapi.py:/app/scripts/watch_spaceapi.py:ro
       - ../data/tasks:/app/tasks    # persist heartbeat_log.db across restarts
       - ../data/bot-keys:/app/bot-keys    # deploy keys (Story 6.1) — read/write, this is the only generator
     environment:

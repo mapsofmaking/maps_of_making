@@ -1,0 +1,83 @@
+// The words and names the map shows: status words, country and area names.
+// Pure: no state, no DOM. Each state has one name everywhere (chips, list, badges, legend, cards).
+import { silentFor } from './freshness.js';
+
+// The marker states, in the order the colour tables list them.
+export const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 'dead', 'broken'];
+
+// The one table of status words. `label` is the short form (chips, list, badges, legend),
+// `phrase` the sentence on a card's status bar. Each state has one name everywhere.
+// `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
+// the data cannot say a space closed, so the words do not either.
+export const STATUS_WORDS = {
+  seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
+  confirmed: { label: 'claimed',     phrase: 'Claimed' },
+  open:      { label: 'open now',    phrase: 'Reports open now' },
+  shut:      { label: 'closed now',  phrase: 'Reports closed now' },
+  aging:     { label: 'going quiet', phrase: 'Going quiet' },
+  zombie:    { label: 'quiet',       phrase: 'No updates in months' },
+  dead:      { label: 'silent',      phrase: 'No updates in years' },
+  broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
+};
+export function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
+// The card's sentence. `dead` says how long, from the threshold that applies to this space.
+export function statusPhrase(kind, s, thresholds) {
+  if (kind === 'dead') return `No updates in ${silentFor(s, thresholds)}`;
+  return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
+}
+
+// The badge class of each state on a card or an embed popup; the others use the plain tag look.
+export const BADGE_CLASS = { open: 'sp-badge-open', shut: 'sp-badge-shut', confirmed: 'sp-badge-confirmed', broken: 'sp-badge-broken', seeded: 'sp-badge-seeded' };
+export function badgeClass(kind) { return BADGE_CLASS[kind] || 'sp-badge-tag'; }
+
+// NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
+export const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
+
+// "Listed by VOW, not yet registered": who put a space on the map when the space did not register itself.
+// `names` are display names ("FabNet", "VOW"); with none the sentence still says what is true.
+export function listedByPhrase(names) {
+  const list = (names || []).filter(Boolean);
+  if (!list.length) return 'Listed, not yet registered';
+  const who = list.length === 1 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  return `Listed by ${who}, not yet registered`;
+}
+// The invitation under it.
+export const REGISTER_INVITE = 'Is this your space? Register it to keep its details live on the map.';
+// A seeded space the SpaceAPI directory no longer lists (directory_left_at, an ISO date).
+export function leftDirectoryPhrase(iso, locale) {
+  const d = new Date(iso);
+  if (isNaN(d)) return 'No longer in the SpaceAPI directory.';
+  return 'No longer in the SpaceAPI directory since ' + d.toLocaleDateString(locale || undefined, { dateStyle: 'medium' }) + '; it may have closed.';
+}
+
+export const COUNTRY_LABELS = {
+  FR: '🇫🇷 France', DE: '🇩🇪 Germany', BE: '🇧🇪 Belgium', NL: '🇳🇱 Netherlands',
+  CH: '🇨🇭 Switzerland', AT: '🇦🇹 Austria', LU: '🇱🇺 Luxembourg',
+  GB: '🇬🇧 United Kingdom', IT: '🇮🇹 Italy', ES: '🇪🇸 Spain',
+  CZ: '🇨🇿 Czechia', PL: '🇵🇱 Poland', SI: '🇸🇮 Slovenia', RS: '🇷🇸 Serbia',
+  DK: '🇩🇰 Denmark', SE: '🇸🇪 Sweden', NO: '🇳🇴 Norway', FI: '🇫🇮 Finland',
+  // A place at sea, outside any country (2026-11-20): UN/LOCODE's code, in ISO 3166's user-assigned range.
+  XZ: '🌊 International waters',
+  'sol-3': '🌍 Sol-3', // the canary's code before XZ: kept for a snapshot that still says it
+};
+export function countryLabel(c) { return COUNTRY_LABELS[c] || c; }
+
+// A network (2026-11-19) serves areas, each {code, name} (an ISO 3166 code and the name its file
+// gives), rather than sitting at an address. No name (a file of the first shape, a bare code):
+// a country by the browser's own English name for it, Belgium's regions from the list below,
+// any other code as itself.
+export const AREA_NAMES = { 'BE-VLG': 'Flanders', 'BE-WAL': 'Wallonia', 'BE-BRU': 'Brussels' };
+let regionNames = null;
+try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { regionNames = null; }
+export function areaLabel(area) {
+  const code = typeof area === 'string' ? area : (area && area.code) || '';
+  const name = typeof area === 'string' ? '' : (area && area.name) || '';
+  if (name) return name;
+  if (code.length === 2 && regionNames) {
+    try {
+      const label = regionNames.of(code);
+      return label && label !== 'Unknown Region' ? label : code;
+    } catch (e) { return code; }
+  }
+  return AREA_NAMES[code] || code;
+}
