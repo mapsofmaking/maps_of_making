@@ -143,10 +143,16 @@
 	# ── Static files: the map, mothersand, data ──────────────────
 	# Revalidate on every load (ETag → cheap 304), so a deployed fix or a new
 	# spaces.geojson reaches returning visitors without a hard refresh.
+	# `precompressed`: a file with a .zst, .br or .gz copy beside it is sent from
+	# that copy, as is. link-handler writes the copies next to spaces.geojson,
+	# spaces.index.json and spaces.detail.json each time it rebuilds them, so the
+	# 4.8 MB list is compressed once, not on every request. A file with no copy
+	# is compressed on the fly by `encode` above, as before.
 	handle {
 		header Cache-Control "no-cache"
 		file_server {
 			index maps-of-making.html index.html
+			precompressed zstd br gzip
 		}
 	}
 }

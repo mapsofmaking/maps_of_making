@@ -68,6 +68,12 @@ header "'unsafe-eval'" -H Host:mothersand.mapsofmaking.org $W/
 header 'Access-Control-Allow-Origin: *' $W/sparql/query
 header 'X-Content-Type-Options: nosniff' $W/
 
+# Precompressed copies are sent as they are: the .gz differs from the plain file on purpose.
+docker exec smoke-web sh -c 'mkdir -p /srv/data && echo "{\"from\":\"plain\"}" > /srv/data/probe.json && echo "{\"from\":\"precompressed\"}" | gzip > /srv/data/probe.json.gz'
+header 'Content-Encoding: gzip' -H 'Accept-Encoding: gzip' $W/data/probe.json
+if $CURL --compressed -H 'Accept-Encoding: gzip' $W/data/probe.json | grep -qF precompressed; then echo "ok   precompressed copy served"; else echo "FAIL precompressed copy not served"; fail=1; fi
+if $CURL $W/data/probe.json | grep -qF plain; then echo "ok   plain file when no encoding is asked"; else echo "FAIL plain file"; fail=1; fi
+
 status 200 $W/ns/mom
 status 200 $W/ns/iop
 status 200 $W/ns/crosswalks/mom-to-okw
