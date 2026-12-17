@@ -7,6 +7,7 @@ import { setDrawer } from './drawers.js';
 import { updateCounts } from './find.js';
 import { selectSpace } from './detail.js';
 import { showEmbedPopup } from './embed.js';
+import { overviewCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart } from './globe.js';
 
 // ───────────────────────────── map
 // Dev: OpenFreeMap (CORS-enabled, no key). Production: swap TILES_URL to self-hosted PMTiles on VPS.
@@ -27,6 +28,21 @@ export function buildStyle() {
   const label = lerp('#cccccc', '#555555');
   return {
     version: 8,
+    // A planet from space that flattens into today's map between zoom 10 and 12 (MapLibre's own
+    // 'globe' shorthand, spelled out). The basemap's dark-to-light change (zoom 6 to 9) finishes first:
+    // space, then landing, then street.
+    projection: { type: ['interpolate', ['linear'], ['zoom'], 10, 'vertical-perspective', 12, 'mercator'] },
+    // The atmosphere is a night-palette rim that is gone by zoom 7. The space around the planet is a
+    // CSS gradient behind the canvas (#map), which costs nothing.
+    sky: {
+      'sky-color': '#070a1c',
+      'horizon-color': '#2a3f7a',
+      'fog-color': '#0c1230',
+      'sky-horizon-blend': 0.6,
+      'horizon-fog-blend': 0.6,
+      'fog-ground-blend': 0.5,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 0.9, 7, 0],
+    },
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
       ofm: {
@@ -102,20 +118,19 @@ export function initMap() {
   let initCamera;
   if (hasViewport) {
     initCamera = { center: [qlon, qlat], zoom: 13 };
-  } else if (state.spaces.length > 1) {
-    const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * p)]; };
-    const places = state.spaces.filter((s) => !isNetwork(s));
-    const lons = places.map(s => s.coordinates?.lon).filter(v => typeof v === 'number' && v >= -180 && v <= 180);
-    const lats = places.map(s => s.coordinates?.lat).filter(v => typeof v === 'number' && v >= -90 && v <= 90);
-    initCamera = { bounds: [[pct(lons, 0.05), pct(lats, 0.05)], [pct(lons, 0.95), pct(lats, 0.95)]], fitBoundsOptions: { padding: 80, maxZoom: 7 } };
   } else {
-    initCamera = { center: [10, 48], zoom: 4 };
+    // The planet seen from space, not a fit to the data (which would zoom to Europe and hide the rest).
+    initCamera = overviewCamera(window.innerWidth, window.innerHeight);
   }
+  // First open on the bare address: the planet settles into place from slightly further out.
+  const descend = !hasViewport && shouldDescend({ isEmbed: IS_EMBED, reducedMotion: _prefersReducedMotion(), search: window.location.search });
+  const overview = initCamera;
+  if (descend) initCamera = { ...initCamera, ...descentStart(initCamera) };
   map = new maplibregl.Map({
     container: 'map',
     style: buildStyle(),
     hash: false,
-    minZoom: 1.5,
+    minZoom: GLOBE_MIN_ZOOM,
     attributionControl: { compact: true },
     ...initCamera,
   });
@@ -127,6 +142,8 @@ export function initMap() {
   map.once('idle', () => {
     document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   });
+  // A touch, a drag or a wheel turn during the descent stops it where the visitor took over.
+  if (descend) map.once('style.load', () => map.easeTo({ ...overview, duration: 2800, easing: (t) => 1 - Math.pow(1 - t, 3) }));
 
   const dismissLoader = () => {
     const ld = $('#loader');
@@ -232,7 +249,7 @@ export function strokeMatchExpr() {
 // Single continuous radius ramp: a field of light at world zoom (z2) growing to
 // street-scale pins by z12+. Radius is the one property that ramps continuously;
 // colour and glyphs step at z9 (see ladderColorExpr).
-export const RADIUS_STOPS = [[1.5, 1], [2, 2.2], [6, 3.5], [9, 9], [12, 12], [16, 16], [18, 22]];
+export const RADIUS_STOPS = [[1, 3], [2, 3.2], [6, 3.5], [9, 9], [12, 12], [16, 16], [18, 22]];
 export const DOT_SCALE = 0.5;
 export function radiusExpr(densityMul) {
   const e = ['interpolate', ['linear'], ['zoom']];
@@ -374,7 +391,9 @@ function _setGlow(expand, opacity) {
 function _openSpaceInView() {
   if (!map || !_openCoords.length) return false;
   const b = map.getBounds();
-  for (const c of _openCoords) if (b.contains(c)) return true;
+  // On the globe a point can sit inside the bounds and still be behind the planet.
+  const occluded = (c) => { try { return !!map.transform.isLocationOccluded(new maplibregl.LngLat(c[0], c[1])); } catch { return false; } };
+  for (const c of _openCoords) if (b.contains(c) && !occluded(c)) return true;
   return false;
 }
 function _stopBeaconLoop() {
@@ -444,15 +463,14 @@ export function highlightSelected() {
 }
 
 // ───────────────────────────── camera fit
+// "Back to space": the logo and Reset land here.
 export function flyToOverview() {
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * p)]; };
-  const places = state.spaces.filter((s) => !isNetwork(s));
-  const lons = places.map(s => s.coordinates?.lon).filter(v => typeof v === 'number' && v >= -180 && v <= 180);
-  const lats = places.map(s => s.coordinates?.lat).filter(v => typeof v === 'number' && v >= -90 && v <= 90);
-  if (lons.length < 2 || lats.length < 2) return;
-  map.fitBounds([[pct(lons, 0.05), pct(lats, 0.05)], [pct(lons, 0.95), pct(lats, 0.95)]],
-    { padding: 80, maxZoom: 7, animate: !reduce });
+  const cam = overviewCamera(window.innerWidth, window.innerHeight);
+  if (_prefersReducedMotion()) map.jumpTo(cam);
+  else map.flyTo({ ...cam, speed: 1.1, essential: false });
+}
+function _prefersReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
 let _fitTimer = null;

@@ -51,6 +51,15 @@
 
   /* MapLibre canvas host */
   #map { position: absolute; inset: 0; background: var(--paper-2); }
+  /* Space behind the globe: the canvas is transparent outside the planet. A CSS gradient and a few stars, no GPU cost. */
+  #map {
+    background:
+      radial-gradient(1px 1px at 12% 22%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 78% 14%, #fff8 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 88% 68%, #fffa 50%, transparent 51%), radial-gradient(1px 1px at 24% 80%, #fff8 50%, transparent 51%),
+      radial-gradient(1px 1px at 55% 90%, #fff7 50%, transparent 51%), radial-gradient(1.5px 1.5px at 40% 8%, #fff9 50%, transparent 51%),
+      radial-gradient(1px 1px at 93% 38%, #fff7 50%, transparent 51%), radial-gradient(1px 1px at 6% 56%, #fff7 50%, transparent 51%),
+      radial-gradient(ellipse at 50% 45%, #14183a 0%, #080a1c 62%, #03040c 100%);
+  }
   /* paper-wash overlay above tiles to bed the map in the zine aesthetic */
   .paper-overlay { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: 0.55;
     background:
