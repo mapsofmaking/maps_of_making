@@ -322,6 +322,34 @@
     depth:    { seeded: '#3A3A42', dead: '#3A3A42', zombie: '#3A3A42', default: '#0D0D0F' },
   };
   const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 'dead', 'broken'];
+  // The one table of status words. `label` is the short form (chips, list, badges, legend),
+  // `phrase` the sentence on a card's status bar. Each state has one name everywhere.
+  // `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
+  // the data cannot say a space closed, so the words do not either.
+  const STATUS_WORDS = {
+    seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
+    confirmed: { label: 'claimed',     phrase: 'Claimed' },
+    open:      { label: 'open now',    phrase: 'Reports open now' },
+    shut:      { label: 'closed now',  phrase: 'Reports closed now' },
+    aging:     { label: 'going quiet', phrase: 'Going quiet' },
+    zombie:    { label: 'quiet',       phrase: 'No updates in months' },
+    dead:      { label: 'silent',      phrase: 'No updates in years' },
+    broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
+  };
+  function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
+  // "over 2 years", from the threshold that made this space `dead` (a canary may override it).
+  function silentFor(s) {
+    const o = s && s.thresholds_override && s.thresholds_override.operational_state;
+    const t = o || (state.thresholds && state.thresholds.operational_state) || FALLBACK_THRESHOLDS.operational_state;
+    const days = Number(t.dead_days_threshold);
+    if (days >= 730) return `over ${Math.floor(days / 365)} years`;
+    if (days >= 365) return 'over a year';
+    return 'a long time';
+  }
+  function statusPhrase(kind, s) {
+    if (kind === 'dead') return `No updates in ${silentFor(s)}`;
+    return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
+  }
   // NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
   const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
 
@@ -587,7 +615,6 @@ function glyphColorExpr(surface) {
   function showEmbedPopup(s, kind, lngLat) {
     if (_embedPopup) _embedPopup.remove();
     const badgeKindClass = { open: 'sp-badge-open', shut: 'sp-badge-shut', confirmed: 'sp-badge-confirmed', broken: 'sp-badge-broken', seeded: 'sp-badge-seeded' };
-    const kindLabel = { seeded: 'unclaimed', confirmed: 'claimed' };
     const deepLink = `https://mapsofmaking.org/?space=${encodeURIComponent(s.id)}`;
 
     const logoBox = el('div', { class: 'sp-logo' });
@@ -610,7 +637,7 @@ function glyphColorExpr(surface) {
         isNetwork(s) ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
           : s.address ? el('div', { class: 'sp-address' }, [s.address]) : null,
         el('div', { class: 'sp-badges-row' }, [
-          el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [kindLabel[kind] || kind]),
+          el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [statusLabel(kind)]),
           ...(s.network_memberships || []).map((n) => networkBadge(n)),
         ]),
       ]),
@@ -858,8 +885,7 @@ function glyphColorExpr(surface) {
 
     renderChips('#chips-network', networks, state.filters.networks, {}, filteredSpacesExcluding('networks'), active);
     renderChips('#chips-country', countries.map((c) => [c, countryLabel(c)]), state.filters.countries, {}, filteredSpacesExcluding('countries'), active);
-    const chipLabel = { seeded: 'unclaimed', confirmed: 'claimed', open: 'open now', shut: 'closed now', aging: 'going quiet', zombie: 'quiet', dead: 'closed' };
-    renderChips('#chips-status', statuses.map((s) => [s, chipLabel[s] || s]), state.filters.statuses, { swatch: true }, filteredSpacesExcluding('statuses'), active);
+    renderChips('#chips-status', statuses.map((s) => [s, statusLabel(s)]), state.filters.statuses, { swatch: true }, filteredSpacesExcluding('statuses'), active);
     renderChips('#chips-spec', specialties, state.filters.specialties, {}, filteredSpacesExcluding('specialties'), active);
   }
 
@@ -1035,7 +1061,7 @@ function glyphColorExpr(surface) {
           el('div', { class: 'meta' }, [locationStr + networkStr]),
           el('div', { class: 'tags' }, (s.specialties || []).slice(0, 4).map((sp) => el('span', { class: 'tag' }, [sp]))),
         ]),
-        el('span', { class: `status-label ${net ? '' : kind}`, style: { alignSelf: 'flex-start' } }, [net ? 'network' : kind])
+        el('span', { class: `status-label ${net ? '' : kind}`, style: { alignSelf: 'flex-start' } }, [net ? 'network' : statusLabel(kind)])
       ]);
       host.appendChild(item);
     }
@@ -1165,7 +1191,6 @@ function glyphColorExpr(surface) {
       logoBox.appendChild(_logoPlaceholder());
     }
     const badgeKindClass = { open: 'sp-badge-open', shut: 'sp-badge-shut', confirmed: 'sp-badge-confirmed', broken: 'sp-badge-broken', seeded: 'sp-badge-seeded' };
-    const kindLabel = { seeded: 'unclaimed', confirmed: 'claimed' };
     body.appendChild(el('div', { class: 'sp-hero' }, [
       el('div', { class: 'sp-name-row' }, [
         el('div', { class: 'sp-name' }, [s.name]),
@@ -1176,7 +1201,7 @@ function glyphColorExpr(surface) {
         ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
         : el('div', { class: 'sp-address' }, [s.address || el('em', { class: 'sp-fact-empty' }, ['address not provided'])]),
       el('div', { class: 'sp-badges-row' }, [
-        el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [kindLabel[kind] || kind]),
+        el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [statusLabel(kind)]),
         ...(s.network_memberships || []).map((n) => networkBadge(n)),
         s.open_for_hosting ? el('span', { class: 'sp-badge sp-badge-tag' }, ['open for hosting']) : null,
       ]),
@@ -1197,8 +1222,7 @@ function glyphColorExpr(surface) {
     if (kind !== 'seeded') {
       const dotClass = ['aging', 'zombie'].includes(kind) ? 'sp-dot sp-dot-stale'
         : kind === 'broken' ? 'sp-dot sp-dot-error' : 'sp-dot';
-      const statusPhrases = { open: 'Reports open now', shut: 'Reports close now', confirmed: 'Claimed', broken: 'Endpoint issue', aging: 'Going quiet', zombie: 'No updates in months', dead: 'Permanently closed' };
-      const phrase = statusPhrases[kind] || kind;
+      const phrase = statusPhrase(kind, s);
       const lastMs = _lastActivity(s);
       body.appendChild(el('div', { class: 'sp-status-bar' }, [
         el('div', { class: 'sp-status-left' }, [
@@ -1360,7 +1384,7 @@ function glyphColorExpr(surface) {
       } else if (kind === 'dead') {
         body.appendChild(el('div', { class: 'sp-section' }, [
           el('div', { class: 'sp-section-label' }, ['Space status']),
-          el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['This space is permanently closed.']),
+          el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`This listing has had no updates in ${silentFor(s)}. The space may have moved or closed: check its website before you visit.`]),
         ]));
       }
 
@@ -2028,6 +2052,11 @@ function glyphColorExpr(surface) {
   }
 
   function wireUI() {
+    // Legend words come from the same table as the chips, the list and the cards.
+    for (const node of $$('.legend [data-status]')) {
+      const w = statusLabel(node.dataset.status);
+      node.textContent = w.charAt(0).toUpperCase() + w.slice(1);
+    }
     const logoEl = $('#logo-shortcut');
     if (logoEl) {
       const openMS = () => selectSpace('mother-sands', { fly: true });
