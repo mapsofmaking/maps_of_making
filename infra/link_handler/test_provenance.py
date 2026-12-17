@@ -74,3 +74,17 @@ def test_apply_sets_provenance_everywhere_and_test_only_where_true():
     assert counts == {"registered": 1, "listed": 2, "test": 1}
     assert [f["properties"]["provenance"]["via"] for f in features] == ["list", "pod", "canary"]
     assert "test" not in features[0]["properties"] and features[2]["properties"]["test"] is True
+
+
+@pytest.mark.parametrize("props, reason", [
+    ({"id": "mother-sands", "source": "canary", "network_memberships": ["urn:mak:network/canary"]}, "canary source"),
+    ({"id": "mother-sand", "source": "self-registered", "name": "Mother Sand",
+      "network_memberships": ["urn:mak:network/canary"]}, "member of the canary network"),
+    ({"id": "network_test-mom-orga", "source": "self-registered", "name": "test-mom-orga"}, "test in its name"),
+    ({"id": "donerkebab-test", "source": "self-registered", "name": "Donerkebab(test)"}, "test in its name"),
+    ({"id": "weld-done", "source": "self-registered", "name": "Weld Done", "website": "https://welddone.example/"},
+     "website on a reserved example domain"),
+])
+def test_the_five_flagged_on_the_live_map_are_flagged_for_these_reasons(props, reason):
+    """Without help from config.yaml's test_entries, so the rules alone catch them (reviewed 2026-12-17: all five are test data)."""
+    assert why_test(props) == reason
