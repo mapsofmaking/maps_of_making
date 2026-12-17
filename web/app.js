@@ -473,6 +473,8 @@ function glyphColorExpr(surface) {
     const fc = buildFeatureCollection(filteredSpaces());
     const src = map.getSource('spaces');
     if (src) src.setData(fc);
+    _openCoords = fc.features.filter((f) => f.properties.kind === 'open').map((f) => f.geometry.coordinates);
+    updateBeacon();
     applyLadderPaint(isFindActive());
     if (state.selectedId) highlightSelected();
     updateCounts();
@@ -495,27 +497,82 @@ function glyphColorExpr(surface) {
 
   // Beacon: A→B ripple on open spaces. Transitions on the layer are zeroed so
   // setPaintProperty takes effect in the same frame — no 300ms GL easing fighting the loop.
-  let _beaconRAF = null;
-  function startBeacon() {
-    if (_beaconRAF) return;
-    const PERIOD = 2400;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const tick = () => {
-      _beaconRAF = requestAnimationFrame(tick);
-      if (!map.getLayer('spaces-glow')) return;
-      if (reduce) {
-        map.setPaintProperty('spaces-glow', 'circle-opacity', 0);
-        return;
-      }
-      const phase = (performance.now() % PERIOD) / PERIOD; // 0→1, snap
-      const dotMul = DOT_SCALE;
+  // Calm by design: two pulses, then a rest with no frames at all, so the map can go idle
+  // between beats and a phone's battery is spared. About 30 fps while it pulses. It does
+  // not run when no open space is in view or the tab is hidden, and never loops under
+  // prefers-reduced-motion (the open spaces keep a still halo instead).
+  const BEACON = { PULSE_MS: 2400, PULSES: 2, REST_MS: 3000, FRAME_MS: 1000 / 30 };
+  const _reduceMotionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let _beaconRAF = null, _beaconRest = null, _beaconStart = 0, _beaconLastFrame = 0;
+  let _beaconWired = false;
+  let _openCoords = []; // [lon, lat] of the open spaces currently drawn (set by refreshSpacesLayer)
+
+  function _glowRadius(expand) {
+    const m = DOT_SCALE;
+    return ['interpolate', ['linear'], ['zoom'], 2, m * (4 + expand * 10), 9, m * (8 + expand * 18), 16, m * (14 + expand * 30)];
+  }
+  function _setGlow(expand, opacity) {
+    if (!map || !map.getLayer('spaces-glow')) return;
+    map.setPaintProperty('spaces-glow', 'circle-radius', _glowRadius(expand));
+    map.setPaintProperty('spaces-glow', 'circle-opacity', opacity);
+  }
+  function _openSpaceInView() {
+    if (!map || !_openCoords.length) return false;
+    const b = map.getBounds();
+    for (const c of _openCoords) if (b.contains(c)) return true;
+    return false;
+  }
+  function _stopBeaconLoop() {
+    if (_beaconRAF) cancelAnimationFrame(_beaconRAF);
+    if (_beaconRest) clearTimeout(_beaconRest);
+    _beaconRAF = null; _beaconRest = null;
+  }
+  function _beaconTick(now) {
+    _beaconRAF = null;
+    const t = now - _beaconStart;
+    if (t >= BEACON.PULSES * BEACON.PULSE_MS) {
+      // Rest: glow off, no frames until the next pair of pulses.
+      _setGlow(0, 0);
+      _beaconRest = setTimeout(() => { _beaconRest = null; updateBeacon(); }, BEACON.REST_MS);
+      return;
+    }
+    if (now - _beaconLastFrame >= BEACON.FRAME_MS - 2) {
+      _beaconLastFrame = now;
+      const phase = (t % BEACON.PULSE_MS) / BEACON.PULSE_MS; // 0→1, snap
       // ease-out expand: fast growth, slow tail; opacity zeroes well before the snap
-      const expand = 1 - Math.pow(1 - phase, 2);
-      map.setPaintProperty('spaces-glow', 'circle-radius',
-        ['interpolate', ['linear'], ['zoom'], 2, dotMul * (4 + expand * 10), 9, dotMul * (8 + expand * 18), 16, dotMul * (14 + expand * 30)]);
-      map.setPaintProperty('spaces-glow', 'circle-opacity', Math.pow(1 - phase, 1.8) * 0.85);
-    };
-    _beaconRAF = requestAnimationFrame(tick);
+      _setGlow(1 - Math.pow(1 - phase, 2), Math.pow(1 - phase, 1.8) * 0.85);
+    }
+    _beaconRAF = requestAnimationFrame(_beaconTick);
+  }
+  // Decide whether the beacon should pulse now; safe to call often (moveend, data refresh).
+  function updateBeacon() {
+    if (!map || !map.getLayer('spaces-glow')) return;
+    if (_reduceMotionMQ && _reduceMotionMQ.matches) {
+      _stopBeaconLoop();
+      _setGlow(0.5, 0.35); // a still halo: open spaces stay findable, nothing moves
+      return;
+    }
+    if (document.hidden || !_openSpaceInView()) {
+      if (_beaconRAF || _beaconRest) { _stopBeaconLoop(); _setGlow(0, 0); }
+      return;
+    }
+    if (_beaconRAF || _beaconRest) return; // pulsing or resting already
+    _beaconStart = performance.now();
+    _beaconLastFrame = 0;
+    _beaconRAF = requestAnimationFrame(_beaconTick);
+  }
+  function startBeacon() {
+    if (!_beaconWired) {
+      _beaconWired = true;
+      map.on('moveend', updateBeacon);
+      document.addEventListener('visibilitychange', updateBeacon);
+      if (_reduceMotionMQ) {
+        const onChange = () => { _stopBeaconLoop(); _setGlow(0, 0); updateBeacon(); };
+        if (_reduceMotionMQ.addEventListener) _reduceMotionMQ.addEventListener('change', onChange);
+        else if (_reduceMotionMQ.addListener) _reduceMotionMQ.addListener(onChange);
+      }
+    }
+    updateBeacon();
   }
 
   // Lightweight popup for embedded maps — no full detail drawer, just identity + a way out.
