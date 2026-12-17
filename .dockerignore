@@ -6,3 +6,5 @@
 !infra/web/
 web/data/
 web/canary/
+# The map's node --test suite: CI runs it, the server does not serve it.
+web/test/

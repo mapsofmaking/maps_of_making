@@ -68,6 +68,15 @@ header "'unsafe-eval'" -H Host:mothersand.mapsofmaking.org $W/
 header 'Access-Control-Allow-Origin: *' $W/sparql/query
 header 'X-Content-Type-Options: nosniff' $W/
 
+# The map's modules, fonts and service worker are in the image; its tests are not.
+status 200 $W/app.js
+status 200 $W/js/map.js
+header 'Content-Type: text/javascript' $W/js/freshness.js
+status 200 $W/sw.js
+status 200 $W/fonts/fonts.css
+status 200 $W/fonts/inter-tight-latin.woff2
+status 404 $W/test/freshness.test.js
+
 status 200 $W/ns/mom
 status 200 $W/ns/iop
 status 200 $W/ns/crosswalks/mom-to-okw
