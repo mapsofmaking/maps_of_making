@@ -136,7 +136,7 @@
   /* Pins — riso sticker style */
   .pin-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--rule);
     display: inline-block; box-shadow: 2px 2px 0 var(--ink); flex-shrink: 0; position: relative; }
-  .pin-swatch.seeded { background: #555560; } /* = LADDER.depth.seeded in app.js, the colour the map draws */
+  .pin-swatch.seeded { background: #555560; } /* = LADDER.seeded in js/map.js, the colour the map draws */
   .pin-swatch.confirmed { background: #378ADD; }
   .pin-swatch.open { background: #5DCAA5; }
   .pin-swatch.shut { background: #1D9E75; }
@@ -160,7 +160,7 @@
   .status-label.dead { color: #444; border-color: #444; background: #e8e8e8; }
   .status-label.broken { color: var(--accent); border-color: var(--accent); }
 
-  /* Story 5.0: map markers are now GL circle/symbol layers (web/app.js), not DOM SVG.
+  /* Story 5.0: map markers are now GL circle/symbol layers (web/js/map.js), not DOM SVG.
      The retired .map-marker / .marker-* rules lived here — including the black-dot
      `shut` bug. The ladder now lives in the GL paint expressions. */
   @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
@@ -682,6 +682,6 @@
 <!-- Tweaks panel -->
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
