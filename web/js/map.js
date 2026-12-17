@@ -483,12 +483,13 @@ let _fitTimer = null;
 // from 50 matches, the outermost 2 % on each side are left out, so one space far away does not
 // zoom the map out to the whole world.
 const _pct = (arr, p) => { const s = [...arr].sort((a, b) => a - b); return s[Math.floor((s.length - 1) * p)]; };
-export function fitToMatches(matches) {
+export function fitToMatches(matches, opts = {}) {
   matches = matches.filter((s) => !isNetwork(s) && s.coordinates); // a network's point is its area's centre, not a place
   if (!matches.length) return;
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animate = opts.animate !== undefined ? opts.animate : !reduce;
   if (matches.length === 1) {
-    map.flyTo({ center: [matches[0].coordinates.lon, matches[0].coordinates.lat], zoom: 13, animate: !reduce });
+    map.flyTo({ center: [matches[0].coordinates.lon, matches[0].coordinates.lat], zoom: 13, animate });
     return;
   }
   const lons = matches.map((s) => s.coordinates?.lon).filter((v) => typeof v === 'number');
@@ -497,7 +498,7 @@ export function fitToMatches(matches) {
   const trim = lons.length >= 50 ? 0.02 : 0;
   map.fitBounds(
     [[_pct(lons, trim), _pct(lats, trim)], [_pct(lons, 1 - trim), _pct(lats, 1 - trim)]],
-    { padding: 80, maxZoom: 11, animate: !reduce }
+    { padding: 80, maxZoom: 11, animate }
   );
 }
 // A pending debouncedFit is dropped (a network opening moves the camera itself).

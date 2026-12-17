@@ -3,7 +3,7 @@
 import { $, el } from './dom.js';
 import { statusLabel, badgeClass } from './labels.js';
 import { state, IS_EMBED, isNetwork, markerOf, filteredSpaces, networkAreaLine, networkBbox } from './state.js';
-import { map } from './map.js';
+import { map, fitToMatches } from './map.js';
 import { setDrawer } from './drawers.js';
 import { selectSpace, networkBadge, spaceLogo } from './detail.js';
 import { detailState, ensureDetail } from './data.js';
@@ -63,8 +63,13 @@ export function applyUrlParams() {
   // Story 5.0 AC5 — when ?lat/?lon were present, initMap already centered the map there
   // (viewport-first). state._initialViewport tells us to select WITHOUT a flyTo on cold load.
   const viewportFirst = state._initialViewport;
-  if (bbox || center || spaceId) {
+  // An address that names a slice of the map (?country=DE, ?networks=…) without saying where to look
+  // opens on that slice, not on the whole planet the bare address opens on.
+  const slice = !bbox && !center && !spaceId && !viewportFirst
+    && ['networks', 'country', 'status', 'specialty', 'cap', 'city', 'q'].some((k) => p.has(k));
+  if (bbox || center || spaceId || slice) {
     map.once('load', () => {
+      if (slice) fitToMatches(filteredSpaces(), { animate: false });
       if (bbox) {
         const [west, south, east, north] = bbox.split(',').map(Number);
         if ([west, south, east, north].every((n) => !isNaN(n))) {
