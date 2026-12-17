@@ -3,6 +3,25 @@
 What changed for the people who use the map, newest first. Versions follow the badge next to the
 logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
 
+## 0.3.1 — 2026-12-17
+
+### Fixed
+- Countries: a space whose stated country is contradicted by where it sits on the map (inside
+  another country and more than 10 km from the stated one) now shows the right country. The
+  stated value is kept beside it. Border towns, overseas territories and disputed borders are
+  left as stated.
+- 21 spaces listed by VOW in Austria, Switzerland, Luxembourg, Italy and Greece were recorded as
+  German, some placed at the centre of Germany. Their country, city and position are corrected in
+  the seed data. This shows on the map once VOW is seeded again.
+- City names: placeholders ("-"), a country name used as the city, a leading postcode and stray
+  commas are cleaned up.
+- Network names: "SpaceAPI", and the Brussels fablab network shows as "Réseau des Fablabs
+  Bruxellois".
+
+### Added
+- The ontology defines `mom:leftDirectoryAt`, the date a space seeded from the SpaceAPI directory
+  was found missing from it.
+
 ## 0.3.0 — 2026-12-17
 
 ### Added
