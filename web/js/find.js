@@ -285,9 +285,21 @@ function suggRow(i, base, glyph, label, sub, type, star, swatch = null) {
 function mapCentre() {
   try { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; } catch { return null; }
 }
-function inView(s) {
-  if (!s.coordinates) return false;
-  try { return map.getBounds().contains([s.coordinates.lon, s.coordinates.lat]); } catch { return true; }
+// One test for a whole list: the bounds are read once. Zoomed out on the globe a point can sit inside
+// the bounds and still be behind the planet, so it does not count as in view.
+const GLOBE_OCCLUSION_ZOOM = 6;
+function inViewTest() {
+  try {
+    const b = map.getBounds();
+    const globe = map.getZoom() < GLOBE_OCCLUSION_ZOOM && map.transform && typeof map.transform.isLocationOccluded === 'function';
+    return (s) => {
+      if (!s.coordinates) return false;
+      const { lon, lat } = s.coordinates;
+      if (!b.contains([lon, lat])) return false;
+      if (!globe) return true;
+      try { return !map.transform.isLocationOccluded(new maplibregl.LngLat(lon, lat)); } catch { return true; }
+    };
+  } catch { return () => true; }
 }
 export function renderResultsList(visible = ui.visible) { ui.visible = visible; renderList(); }
 const WIDE_ZOOM = 4.5;
@@ -308,7 +320,7 @@ function renderList() {
     ui.rows = orderResults(places, { searchScore, distance });
     headText = ui.rows.length ? fmt(ui.rows.length) + (ui.rows.length === 1 ? ' space matches' : ' spaces match') + ', best first' : '';
   } else {
-    const here = places.filter(inView);
+    const here = places.filter(inViewTest());
     // Zoomed out to a continent or the world, "nearest the centre" means nothing (the middle of
     // Africa): the most active come first (open now, claimed, going quiet…), nearest among equals.
     const wide = !map || map.getZoom() < WIDE_ZOOM;
