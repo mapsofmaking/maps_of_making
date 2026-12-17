@@ -47,8 +47,11 @@ export function setDrawer(name) {
 export function closeDrawer(name) {
   const node = document.getElementById(DRAWER_IDS[name]);
   if (!node) return;
+  // Closing Find from inside it gives the focus back to its button.
+  const hadFocus = name === 'find' && node.contains(document.activeElement);
   node.classList.remove('open');
   node.setAttribute('aria-hidden', 'true');
+  if (hadFocus) $('#btn-find').focus({ preventScroll: true });
   // Closing a card that sat beside Find leaves Find in front.
   if (state.openDrawer === name) state.openDrawer = name !== 'find' && isDrawerOpen('find') ? 'find' : null;
   syncTopbar();

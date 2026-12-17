@@ -46,6 +46,8 @@ export function applyUrlParams() {
   if (p.has('country'))  p.get('country').split(',').filter(Boolean).forEach((c) => state.filters.countries.add(c));
   if (p.has('status'))   p.get('status').split(',').filter(Boolean).forEach((s) => state.filters.statuses.add(s));
   if (p.has('specialty')) p.get('specialty').split(',').filter(Boolean).forEach((s) => state.filters.specialties.add(s));
+  if (p.has('cap')) p.get('cap').split(',').filter(Boolean).forEach((c) => state.filters.capabilities.add(c));
+  if (p.has('city')) p.get('city').split(',').filter(Boolean).forEach((c) => state.filters.cities.add(c));
   if (p.has('q')) state.search = p.get('q');
   // viewport + space selection applied after map loads
   const bbox = p.get('bbox');
@@ -92,6 +94,8 @@ export function renderPresetPreview() {
   if (state.filters.countries.size) parts.push(`country=${[...state.filters.countries].join(',')}`);
   if (state.filters.statuses.size) parts.push(`status=${[...state.filters.statuses].join(',')}`);
   if (state.filters.specialties.size) parts.push(`specialty=${[...state.filters.specialties].join(',')}`);
+  if (state.filters.capabilities.size) parts.push(`cap=${[...state.filters.capabilities].join(',')}`);
+  if (state.filters.cities.size) parts.push(`city=${[...state.filters.cities].map(encodeURIComponent).join(',')}`);
   if (state.search) parts.push(`q=${encodeURIComponent(state.search)}`);
   const q = parts.join('&') || 'all';
   $('#pp-filters').textContent = q;
