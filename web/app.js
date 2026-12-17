@@ -75,8 +75,11 @@
   }
 
   // ───────────────────────────── data
+  // Always revalidated (cache: 'no-cache'), never cache-busted with ?t=: a repeat visit gets a
+  // 304 from the server's ETag instead of downloading the whole file again.
+  const DATA_URL = '/data/spaces.geojson';
   async function loadData() {
-    const res = await fetch('/data/spaces.geojson?t=' + Date.now());
+    const res = await fetch(DATA_URL, { cache: 'no-cache' });
     if (!res.ok) {
       console.error(`[loadData] Network error: HTTP ${res.status} ${res.statusText}`);
       document.body.classList.add('data-load-error');
@@ -1473,7 +1476,7 @@ function glyphColorExpr(surface) {
                 btn.after(msg);
                 setTimeout(() => msg.remove(), 3000);
               } else if (ok) {
-                fetch(`/data/spaces.geojson?t=${Date.now()}`)
+                fetch(DATA_URL, { cache: 'no-cache' })
                   .then(r => r.json())
                   .then(geoJson => {
                     ingestGeoJSON(geoJson);
@@ -1866,7 +1869,7 @@ function glyphColorExpr(surface) {
       for (let attempt = 0; attempt < 6; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
         try {
-          const geoResp = await fetch(`/data/spaces.geojson?t=${Date.now()}`);
+          const geoResp = await fetch(DATA_URL, { cache: 'no-cache' });
           if (!geoResp.ok) continue;
           const geoJson = await geoResp.json();
           // A proxied error body parses as valid JSON and would empty the map.
@@ -2214,7 +2217,7 @@ $('#btn-preset').addEventListener('click', () => {
           if (_lastKnownRun === null) { _lastKnownRun = last_run; return; }
           if (last_run === _lastKnownRun) return;
           _lastKnownRun = last_run;
-          const geo = await fetch(`/data/spaces.geojson?t=${Date.now()}`);
+          const geo = await fetch(DATA_URL, { cache: 'no-cache' });
           if (!geo.ok) return;
           const geoJson = await geo.json();
           ingestGeoJSON(geoJson);
