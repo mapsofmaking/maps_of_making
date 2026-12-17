@@ -30,6 +30,31 @@ export async function loadData() {
     return;
   }
   ingestGeoJSON(json);
+  noteDataSource(res, json);
+}
+
+// The data again, for a refresh: the parsed file, or null when the network gave nothing usable.
+export async function fetchData() {
+  const res = await fetch(DATA_URL, { cache: 'no-cache' });
+  if (!res.ok) return null;
+  const json = await res.json();
+  noteDataSource(res, json);
+  return json;
+}
+
+// "Offline: data from 17 Dec 2026, 14:05". Shown when the service worker (sw.js) answered with
+// the copy it saved, marked X-MoM-Offline: 1; hidden again by the next answer from the network.
+// Saying so matters: without it, cached data would make spaces look staler than they are.
+export function noteDataSource(res, json) {
+  const note = document.getElementById('offline-note');
+  if (!note) return;
+  const offline = res.headers.get('X-MoM-Offline') === '1';
+  note.hidden = !offline;
+  if (!offline) return;
+  const when = new Date((json && json.generated_at) || res.headers.get('Last-Modified') || NaN);
+  note.textContent = isNaN(when)
+    ? 'Offline: showing the data saved on your last visit'
+    : 'Offline: data from ' + when.toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 // Centralized GeoJSON → state ingestion. Sets state.spaces AND state.thresholds.

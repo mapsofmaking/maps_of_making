@@ -9,7 +9,7 @@
 import { $, $$, el } from './js/dom.js';
 import { statusLabel } from './js/labels.js';
 import { state, IS_EMBED, isFindActive } from './js/state.js';
-import { DATA_URL, loadData, ingestGeoJSON } from './js/data.js';
+import { loadData, fetchData, ingestGeoJSON } from './js/data.js';
 import { map, initMap, refreshSpacesLayer, highlightSelected, flyToOverview } from './js/map.js';
 import { setDrawer, closeDrawer, toggleDrawer } from './js/drawers.js';
 import { buildFilterChips, updateCounts, wireFind } from './js/find.js';
@@ -166,6 +166,30 @@ window.__map = () => map;
 // ───────────────────────────── embed detection
 if (IS_EMBED) document.body.classList.add('embed-mode');
 
+// ───────────────────────────── data refresh, offline
+// A new spaces.geojson, soft-reloaded: the map keeps its pan and zoom.
+async function reloadData() {
+  const geoJson = await fetchData();
+  if (!geoJson) return;
+  ingestGeoJSON(geoJson);
+  if (IS_EMBED) { refreshSpacesLayer(); return; }
+  buildFilterChips();
+  refreshSpacesLayer();
+  renderDetail();
+  updateCounts();
+}
+// Back online while the offline notice shows: fetch the live data again.
+window.addEventListener('online', () => {
+  const note = document.getElementById('offline-note');
+  if (note && !note.hidden) reloadData().catch(() => {});
+});
+// The service worker keeps the app shell for a visit without network (sw.js). Not in an embed:
+// the host page's visitors did not come for the map.
+function registerServiceWorker() {
+  if (IS_EMBED || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js').catch((e) => console.warn('[sw] not registered:', e.message));
+}
+
 // ───────────────────────────── boot
 (async function boot() {
   try {
@@ -188,6 +212,7 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
     // Sync search input value from URL-restored state
     if (state.search) $('#search-input').value = state.search;
     updateCounts();
+    registerServiceWorker();
 
     // Auto-refresh: poll heartbeat last-run timestamp every 60s.
     // When a new cycle completes, soft-reload GeoJSON without touching map pan/zoom.
@@ -203,14 +228,7 @@ if (IS_EMBED) document.body.classList.add('embed-mode');
         if (_lastKnownRun === null) { _lastKnownRun = last_run; return; }
         if (last_run === _lastKnownRun) return;
         _lastKnownRun = last_run;
-        const geo = await fetch(DATA_URL, { cache: 'no-cache' });
-        if (!geo.ok) return;
-        const geoJson = await geo.json();
-        ingestGeoJSON(geoJson);
-        buildFilterChips();
-        refreshSpacesLayer();
-        renderDetail();
-        updateCounts();
+        await reloadData();
       } catch (_) {}
     };
     setInterval(() => {

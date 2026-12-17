@@ -352,6 +352,14 @@
   /* Find opens over the legend's corner: the legend steps aside (to the drawer's right). */
   @media (min-width: 768px) { body.find-open .legend { transform: translateX(374px); } }
 
+  /* Offline: the service worker served the last saved data; say how old it is. */
+  .offline-note { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 19;
+    max-width: calc(100vw - 28px); background: var(--drawer-bg); border: 1.5px solid var(--rule);
+    box-shadow: var(--shadow); padding: 6px 12px; font-size: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+  .offline-note[hidden] { display: none; }
+  body.embed-mode .offline-note { top: 10px; }
+
 
   /* Empty / loading */
   .loader { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 16px; background: var(--paper); z-index: 100; padding: 24px; }
@@ -673,7 +681,8 @@
   </div>
 </div>
 
-<!-- Tweaks panel -->
+<!-- Offline notice (js/data.js) -->
+<div class="offline-note" id="offline-note" role="status" hidden></div>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
 <script type="module" src="app.js"></script>
