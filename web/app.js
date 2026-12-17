@@ -2061,10 +2061,16 @@ function glyphColorExpr(surface) {
     }
     const logoEl = $('#logo-shortcut');
     if (logoEl) {
-      const openMS = () => selectSpace('mother-sands', { fly: true });
-      logoEl.addEventListener('click', openMS);
+      // The logo is the way home: the whole map, no card open. (It used to open Mother Sand,
+      // the pipeline's test space, which newcomers took for a real place.)
+      const goHome = () => {
+        if (state.openDrawer === 'detail') setDrawer(null);
+        if (state.selectedId) { state.selectedId = null; highlightSelected(); }
+        flyToOverview();
+      };
+      logoEl.addEventListener('click', goHome);
       logoEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMS(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); }
       });
     }
     $('#btn-find').addEventListener('click', () => toggleDrawer('find'));
