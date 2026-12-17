@@ -40,6 +40,7 @@
     _lastMapStyle: 'dim',      // track last applied style to avoid redundant setStyle() calls
     _fsSelected: null,         // id currently flagged selected via GL feature-state
     _initialViewport: false,   // true when initMap centered on ?lat/?lon (viewport-first)
+    _detailFromFind: false,    // the open card was picked from Find's results
   };
 
   // ───────────────────────────── embed mode
@@ -733,6 +734,8 @@ function glyphColorExpr(surface) {
   }
 
   function selectSpace(id, opts = {}) {
+    // Opened from a Find result: on a phone the card replaces Find, so it offers the way back.
+    state._detailFromFind = !!opts.fromFind;
     const target = state.spaces.find((x) => x.id === id);
     // A network opens as a network (M1): its members filtered and in view, its card.
     if (target && isNetwork(target)) { openNetwork(target.uri); return; }
@@ -1112,6 +1115,13 @@ function glyphColorExpr(surface) {
     if (!s) {
       body.appendChild(el('div', { style: { padding: '24px', color: 'var(--muted)' } }, ['Click a pin to see details.']));
       return;
+    }
+    // On a phone the card replaces Find; this brings the same results back (desktop keeps both open).
+    if (state._detailFromFind && !isDesktop()) {
+      body.appendChild(el('button', {
+        class: 'btn sp-back', type: 'button', style: { margin: '10px 14px 0' },
+        onclick: () => setDrawer('find'),
+      }, ['← Back to results']));
     }
     const kind = computeMarker(s);
     // A network's card (M1, 2026-11-19): a variant of the space's, under its own title.
@@ -1956,53 +1966,65 @@ function glyphColorExpr(surface) {
   }
 
   // ───────────────────────────── drawers / UI wiring
+  const DRAWER_IDS = {
+    find: 'drawer-find', preset: 'drawer-preset',
+    addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer',
+  };
+  // Desktop has room for Find (left) and a space's card (right) side by side; a phone has one sheet.
+  const _desktopMQ = window.matchMedia ? window.matchMedia('(min-width: 768px)') : null;
+  function isDesktop() { return _desktopMQ ? _desktopMQ.matches : window.innerWidth >= 768; }
+  function isDrawerOpen(name) {
+    const node = document.getElementById(DRAWER_IDS[name]);
+    return !!node && node.classList.contains('open');
+  }
+  // state.openDrawer is the drawer in front (the one Esc closes). On desktop, Find may stay open
+  // behind a card opened from its results, so browsing results does not mean reopening Find.
   function setDrawer(name) {
-    // Detail & addurl share the right slot — close the other first
-    const prev = state.openDrawer;
-    if (prev && prev !== name) closeDrawer(prev);
-    if (!name) { state.openDrawer = null; return; }
+    if (!name) { if (state.openDrawer) closeDrawer(state.openDrawer); return; }
+    const keepFind = name === 'detail' && isDesktop();
+    for (const other of Object.keys(DRAWER_IDS)) {
+      if (other !== name && isDrawerOpen(other) && !(keepFind && other === 'find')) closeDrawer(other);
+    }
     state.openDrawer = name;
-    const id = ({
-      find: 'drawer-find', preset: 'drawer-preset',
-      addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer'
-    })[name];
-    const node = document.getElementById(id);
+    const node = document.getElementById(DRAWER_IDS[name]);
     if (!node) return;
     node.classList.add('open');
     node.setAttribute('aria-hidden', 'false');
     // Sync top-bar pressed state
     syncTopbar();
-    // Focus handling
-    const focusable = node.querySelector('input, button, [tabindex]');
-    if (focusable && name !== 'detail') focusable.focus({ preventScroll: true });
+    // Focus handling. Find focuses its search box, never Reset (Enter there wiped the filters);
+    // on a phone it focuses nothing, so the on-screen keyboard does not cover the results.
+    if (name === 'find') {
+      if (isDesktop()) $('#search-input').focus({ preventScroll: true });
+    } else if (name !== 'detail') {
+      const focusable = node.querySelector('input, button, [tabindex]');
+      if (focusable) focusable.focus({ preventScroll: true });
+    }
     // Update preset code if opening preset
     if (name === 'preset') renderPresetPreview();
     // Reset addurl form when re-opening (clears post-confirmation screen)
     if (name === 'addurl') { _resetAddUrlForm(); }
   }
   function closeDrawer(name) {
-    const id = ({
-      find: 'drawer-find', preset: 'drawer-preset',
-      addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer'
-    })[name];
-    const node = document.getElementById(id);
+    const node = document.getElementById(DRAWER_IDS[name]);
     if (!node) return;
     node.classList.remove('open');
     node.setAttribute('aria-hidden', 'true');
-    if (state.openDrawer === name) state.openDrawer = null;
+    // Closing a card that sat beside Find leaves Find in front.
+    if (state.openDrawer === name) state.openDrawer = name !== 'find' && isDrawerOpen('find') ? 'find' : null;
     syncTopbar();
   }
   function toggleDrawer(name) {
-    if (state.openDrawer === name) closeDrawer(name);
+    if (isDrawerOpen(name)) closeDrawer(name);
     else setDrawer(name);
   }
   function syncTopbar() {
-    $('#btn-find').setAttribute('aria-pressed', state.openDrawer === 'find' ? 'true' : 'false');
-    $('#btn-preset').setAttribute('aria-pressed', state.openDrawer === 'preset' ? 'true' : 'false');
-    $('#btn-addurl').setAttribute('aria-pressed', state.openDrawer === 'addurl' ? 'true' : 'false');
-    $('#btn-bot').setAttribute('aria-expanded', state.openDrawer === 'bot' ? 'true' : 'false');
+    $('#btn-find').setAttribute('aria-pressed', isDrawerOpen('find') ? 'true' : 'false');
+    $('#btn-preset').setAttribute('aria-pressed', isDrawerOpen('preset') ? 'true' : 'false');
+    $('#btn-addurl').setAttribute('aria-pressed', isDrawerOpen('addurl') ? 'true' : 'false');
+    $('#btn-bot').setAttribute('aria-expanded', isDrawerOpen('bot') ? 'true' : 'false');
     // When bot drawer is open, hide the FAB
-    $('#btn-bot').style.display = state.openDrawer === 'bot' ? 'none' : 'flex';
+    $('#btn-bot').style.display = isDrawerOpen('bot') ? 'none' : 'flex';
   }
 
   function wireUI() {
@@ -2033,7 +2055,7 @@ function glyphColorExpr(surface) {
       _pdTarget = null;
       if (dx > 8 || dy > 8) return; // scroll gesture — ignore
       e.preventDefault();
-      selectSpace(btn.dataset.sid, { fly: true });
+      selectSpace(btn.dataset.sid, { fly: true, fromFind: true });
     });
     $('#results-list').addEventListener('pointercancel', () => { _pdTarget = null; });
     // Keyboard (Enter/Space on a focused row): a click with no pointer behind it (detail 0), so a
@@ -2041,7 +2063,7 @@ function glyphColorExpr(surface) {
     $('#results-list').addEventListener('click', (e) => {
       if (e.detail !== 0) return;
       const btn = e.target.closest('.result[data-sid]');
-      if (btn) selectSpace(btn.dataset.sid, { fly: true });
+      if (btn) selectSpace(btn.dataset.sid, { fly: true, fromFind: true });
     });
 $('#btn-preset').addEventListener('click', () => {
       // Toolbar entry = filter-preset builder; start clean (embedSpace path sets these).
