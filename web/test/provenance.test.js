@@ -1,0 +1,56 @@
+// node --test: network names and listed-versus-registered.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { networkSlug, networkDisplayName, listedByNames, isListedOnly } from '../js/provenance.js';
+import { listedByPhrase, leftDirectoryPhrase } from '../js/labels.js';
+
+const registry = {
+  vow: { iri: 'urn:mak:network/vow', name: 'Vlaamse Open Werkplaatsen', registered: false, listed: true },
+  maakbib: { iri: 'urn:mak:network/maakbib', name: 'MaakBib', registered: true },
+  'fab-tafel': { iri: 'urn:mak:network/fab-tafel', name: '' },
+};
+
+test('networkSlug', () => {
+  assert.equal(networkSlug('urn:mak:network/vow'), 'vow');
+  assert.equal(networkSlug('vow'), 'vow');
+  assert.equal(networkSlug(''), '');
+});
+
+test('networkDisplayName: the registry, then the network on the map, then the slug', () => {
+  assert.equal(networkDisplayName('urn:mak:network/maakbib', registry), 'MaakBib');
+  assert.equal(networkDisplayName('urn:mak:network/other', registry, () => ({ name: 'Other Net' })), 'Other Net');
+  assert.equal(networkDisplayName('urn:mak:network/fab-tafel', registry), 'FAB TAFEL', 'an empty name is no name');
+  assert.equal(networkDisplayName('urn:mak:network/vow', undefined), 'VOW', 'an older file has no registry');
+  assert.equal(networkDisplayName('urn:mak:network/vow', registry, () => ({ name: 'ignored' })), 'Vlaamse Open Werkplaatsen');
+});
+
+test('listedByNames', () => {
+  assert.deepEqual(listedByNames({ registered: false, listed_by: ['vow', 'maakbib'] }, registry), ['Vlaamse Open Werkplaatsen', 'MaakBib']);
+  assert.deepEqual(listedByNames({ registered: false, listed_by: ['spaceapi'] }, registry), ['SPACEAPI']);
+  assert.deepEqual(listedByNames({ registered: true, listed_by: [] }, registry), []);
+  assert.deepEqual(listedByNames(undefined, registry), []);
+  assert.deepEqual(listedByNames({ listed_by: ['vow', 'vow'] }, registry), ['Vlaamse Open Werkplaatsen']);
+});
+
+test('isListedOnly: only when the file says the space did not register itself', () => {
+  assert.ok(isListedOnly({ provenance: { registered: false, via: 'list', listed_by: ['vow'] } }));
+  assert.ok(!isListedOnly({ provenance: { registered: true, via: 'pod', listed_by: [] } }));
+  assert.ok(!isListedOnly({}), 'an older file has no provenance: nothing is claimed');
+  assert.ok(!isListedOnly({ provenance: { registered: false, via: 'canary' } }));
+  assert.ok(!isListedOnly({ provenance: { registered: false, via: 'list' }, test: true }));
+  assert.ok(!isListedOnly({ provenance: { registered: false, via: 'list' }, kind: 'network' }));
+  assert.ok(!isListedOnly(null));
+});
+
+test('listedByPhrase', () => {
+  assert.equal(listedByPhrase(['VOW']), 'Listed by VOW, not yet registered');
+  assert.equal(listedByPhrase(['FabNet', 'VOW']), 'Listed by FabNet and VOW, not yet registered');
+  assert.equal(listedByPhrase(['A', 'B', 'C']), 'Listed by A, B and C, not yet registered');
+  assert.equal(listedByPhrase([]), 'Listed, not yet registered');
+  assert.equal(listedByPhrase(undefined), 'Listed, not yet registered');
+});
+
+test('leftDirectoryPhrase', () => {
+  assert.match(leftDirectoryPhrase('2026-12-01T04:30:00Z', 'en'), /^No longer in the SpaceAPI directory since .*2026/);
+  assert.equal(leftDirectoryPhrase('garbage'), 'No longer in the SpaceAPI directory.');
+});

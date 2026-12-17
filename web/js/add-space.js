@@ -2,7 +2,7 @@
 // the URL check and the registration.
 import { $, el, escHtml } from './dom.js';
 import { state, clearFilters } from './state.js';
-import { DATA_URL, ingestGeoJSON } from './data.js';
+import { fetchData, ingestGeoJSON } from './data.js';
 import { refreshSpacesLayer } from './map.js';
 import { closeDrawer } from './drawers.js';
 import { buildFilterChips } from './find.js';
@@ -182,11 +182,10 @@ async function _onFetchUrl() {
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
       try {
-        const geoResp = await fetch(DATA_URL, { cache: 'no-cache' });
-        if (!geoResp.ok) continue;
-        const geoJson = await geoResp.json();
-        // A proxied error body parses as valid JSON and would empty the map.
-        if (geoJson?.type !== 'FeatureCollection' || !Array.isArray(geoJson.features)) continue;
+        // The index when the server has one, else spaces.geojson; a proxied error body (valid JSON, no
+        // features) never comes back from it, so it cannot empty the map.
+        const geoJson = await fetchData();
+        if (!geoJson) continue;
         const fresh = !baselineStamp || geoJson.generated_at !== baselineStamp;
         // Only pay for the re-ingest + chip rebuild when the payload actually
         // changed, so the user does not watch the filter bar flicker five times.

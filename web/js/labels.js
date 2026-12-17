@@ -33,6 +33,23 @@ export function badgeClass(kind) { return BADGE_CLASS[kind] || 'sp-badge-tag'; }
 // NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
 export const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
 
+// "Listed by VOW, not yet registered": who put a space on the map when the space did not register itself.
+// `names` are display names ("FabNet", "VOW"); with none the sentence still says what is true.
+export function listedByPhrase(names) {
+  const list = (names || []).filter(Boolean);
+  if (!list.length) return 'Listed, not yet registered';
+  const who = list.length === 1 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  return `Listed by ${who}, not yet registered`;
+}
+// The invitation under it.
+export const REGISTER_INVITE = 'Is this your space? Register it to keep its details live on the map.';
+// A seeded space the SpaceAPI directory no longer lists (directory_left_at, an ISO date).
+export function leftDirectoryPhrase(iso, locale) {
+  const d = new Date(iso);
+  if (isNaN(d)) return 'No longer in the SpaceAPI directory.';
+  return 'No longer in the SpaceAPI directory since ' + d.toLocaleDateString(locale || undefined, { dateStyle: 'medium' }) + '; it may have closed.';
+}
+
 export const COUNTRY_LABELS = {
   FR: '🇫🇷 France', DE: '🇩🇪 Germany', BE: '🇧🇪 Belgium', NL: '🇳🇱 Netherlands',
   CH: '🇨🇭 Switzerland', AT: '🇦🇹 Austria', LU: '🇱🇺 Luxembourg',
