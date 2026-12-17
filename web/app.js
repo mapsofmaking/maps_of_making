@@ -135,6 +135,9 @@
 
   // ───────────────────────────── map
   // Dev: OpenFreeMap (CORS-enabled, no key). Production: swap TILES_URL to self-hosted PMTiles on VPS.
+  // pmtiles.js is not loaded while the basemap is OpenFreeMap. When TILES_URL becomes pmtiles://, add
+  // the pmtiles script to maps-of-making.html (an exact version, with an SRI hash) and register it here:
+  // maplibregl.addProtocol('pmtiles', new pmtiles.Protocol({ metadata: true }).tile).
   const TILES_URL = 'https://tiles.openfreemap.org/planet';
 
   // Basemap transitions dark→light between z6 (space/organism view) and z9 (street/find view).
@@ -2114,11 +2117,6 @@ $('#btn-preset').addEventListener('click', () => {
         await new Promise((r) => {
           const iv = setInterval(() => { if (typeof maplibregl !== 'undefined') { clearInterval(iv); r(); } }, 40);
         });
-      }
-      // Register PMTiles protocol — used when TILES_URL switches to self-hosted pmtiles:// in production
-      if (typeof pmtiles !== 'undefined') {
-        const protocol = new pmtiles.Protocol({ metadata: true });
-        maplibregl.addProtocol('pmtiles', protocol.tile);
       }
       // Embed mode: slim render path. No chrome wiring, no preferences, no poller —
       // just map + markers + the deep-linked view. Keeps the host page lightweight.
