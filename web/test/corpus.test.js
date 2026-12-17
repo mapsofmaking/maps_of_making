@@ -120,6 +120,27 @@ test('loadDetails: an older detail file is fetched once more, never in a loop', 
   assert.equal(d.generated_at, T1, 'a minute-old address beats an empty card');
 });
 
+test('loadDetails: files that really disagree are reconciled once, not on every card', async () => {
+  let reloads = 0, fetches = 0;
+  const store = createDetailStore(async () => { fetches++; return doc(T2); });
+  const args = { store, getStamp: () => T1, reloadIndex: async () => { reloads++; /* the index comes back as old as it was */ } };
+  for (let i = 0; i < 5; i++) assert.equal((await loadDetails(args)).generated_at, T2);
+  assert.equal(reloads, 1);
+  assert.ok(fetches <= 2, 'fetches: ' + fetches);
+  // a new index (the 60-second poll) is a new pair: reconciled afresh
+  const again = { ...args, getStamp: () => T2 };
+  assert.equal((await loadDetails(again)).generated_at, T2);
+  assert.equal(reloads, 1, 'now the stamps agree');
+});
+
+test('loadDetails: an older detail file settles after one retry for every later card', async () => {
+  let fetches = 0;
+  const store = createDetailStore(async () => { fetches++; return doc(T1); });
+  const args = { store, getStamp: () => T2, reloadIndex: async () => {} };
+  for (let i = 0; i < 4; i++) await loadDetails(args);
+  assert.equal(fetches, 2);
+});
+
 test('loadDetails: a reload that fails keeps what it has; no file at all gives null', async () => {
   const store = createDetailStore(async () => doc(T2));
   const d = await loadDetails({ store, getStamp: () => T1, reloadIndex: async () => { throw new Error('offline'); } });

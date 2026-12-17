@@ -74,6 +74,10 @@ export function createDetailStore(fetchDoc) {
       if (!doc || (stamp && doc.generated_at !== stamp)) return undefined;
       return doc.details[id];
     },
+    // The file held, whatever its stamp.
+    current() { return doc; },
+    // Pairs of stamps (detail|index) already reconciled once (see loadDetails).
+    settled: new Set(),
     // The cache holds the file that belongs to `stamp`.
     has(stamp) { return !!doc && (!stamp || doc.generated_at === stamp); },
     clear() { doc = null; },
@@ -86,14 +90,22 @@ export function createDetailStore(fetchDoc) {
 //   the detail is newer (a rebuild  the index is behind: reload it, then ask for the detail again.
 //     since the index was loaded)
 //   the detail is older             a stale copy: forget it and fetch once more.
-// One round only. If the two still differ after it, the file is used all the same: ids do not change
-// between builds, and an address a minute old beats an empty card. Returns the file, or null.
+// One round for each pair of stamps. If the two still differ after it (the server's files really disagree),
+// the file is used all the same: ids do not change between builds, and an address a minute old beats an empty
+// card. Without that memory a reloaded index would send the next card straight back to reload it again.
+// Returns the file, or null.
 export async function loadDetails({ store, getStamp, reloadIndex }) {
+  const pair = (d) => d.generated_at + '|' + getStamp();
+  const held = store.current();
+  if (held && (compareStamps(held.generated_at, getStamp()) === 0 || store.settled.has(pair(held)))) return held;
   let doc = await store.load(getStamp());
   if (!doc) return null;
   const rel = compareStamps(doc.generated_at, getStamp());
-  if (rel === 0) return doc;
+  if (rel === 0 || store.settled.has(pair(doc))) return doc;
+  store.settled.add(pair(doc));
   if (rel > 0) { try { await reloadIndex(); } catch (e) { /* keep what we have */ } }
   else store.clear();
-  return (await store.load(getStamp())) || doc;
+  doc = (await store.load(getStamp())) || doc;
+  store.settled.add(pair(doc));
+  return doc;
 }
