@@ -7,6 +7,7 @@ import { map } from './map.js';
 import { setDrawer } from './drawers.js';
 import { selectSpace, networkBadge, spaceLogo } from './detail.js';
 import { openNetwork } from './find.js';
+import { embedBboxUseful } from './globe.js';
 
 // Lightweight popup for embedded maps — no full detail drawer, just identity + a way out.
 let _embedPopup = null;
@@ -33,7 +34,8 @@ export function showEmbedPopup(s, kind, lngLat) {
       el('a', { class: 'ep-link', href: deepLink, target: '_blank', rel: 'noopener' }, ['Open on mapsofmaking.org ↗']),
     ]),
   ]);
-  _embedPopup = new maplibregl.Popup({ offset: 16, closeButton: true, closeOnClick: true, maxWidth: '280px' })
+  // locationOccludedOpacity 0: the popup hides when its point turns behind the planet.
+  _embedPopup = new maplibregl.Popup({ offset: 16, closeButton: true, closeOnClick: true, maxWidth: '280px', locationOccludedOpacity: 0 })
     .setLngLat(lngLat)
     .setDOMContent(node)
     .addTo(map);
@@ -97,15 +99,16 @@ export function renderPresetPreview() {
   $('#pp-filters').textContent = q;
 
   // A network's embed opens on its members (embedNetwork), wherever the map is looking now.
-  const bbox = state.embed.bbox || (map ? (() => {
+  // With the whole planet in view a bbox says nothing, so it is left out (the embed opens on the overview).
+  const bbox = state.embed.bbox || (map && embedBboxUseful(map.getZoom()) ? (() => {
     const b = map.getBounds();
     return `${b.getWest().toFixed(2)},${b.getSouth().toFixed(2)},${b.getEast().toFixed(2)},${b.getNorth().toFixed(2)}`;
-  })() : '—');
+  })() : null);
 
   const name = $('#preset-name').value.trim() || 'untitled-preset';
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const base = window.location.origin + window.location.pathname;
-  const paramParts = [`preset=${slug}`, q !== 'all' ? q : null, `bbox=${bbox}`];
+  const paramParts = [`preset=${slug}`, q !== 'all' ? q : null, bbox ? `bbox=${bbox}` : null];
   if (state.embed.centerId) {
     // single-space embed: ?space= selects/pops the space (overrides bbox on load).
     // Story 5.0 AC5 — append the space's coords so the embed loads local-first.
