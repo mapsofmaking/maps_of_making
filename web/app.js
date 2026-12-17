@@ -40,6 +40,7 @@
     _lastMapStyle: 'dim',      // track last applied style to avoid redundant setStyle() calls
     _fsSelected: null,         // id currently flagged selected via GL feature-state
     _initialViewport: false,   // true when initMap centered on ?lat/?lon (viewport-first)
+    _detailFromFind: false,    // the open card was picked from Find's results
   };
 
   // ───────────────────────────── embed mode
@@ -75,8 +76,11 @@
   }
 
   // ───────────────────────────── data
+  // Always revalidated (cache: 'no-cache'), never cache-busted with ?t=: a repeat visit gets a
+  // 304 from the server's ETag instead of downloading the whole file again.
+  const DATA_URL = '/data/spaces.geojson';
   async function loadData() {
-    const res = await fetch('/data/spaces.geojson?t=' + Date.now());
+    const res = await fetch(DATA_URL, { cache: 'no-cache' });
     if (!res.ok) {
       console.error(`[loadData] Network error: HTTP ${res.status} ${res.statusText}`);
       document.body.classList.add('data-load-error');
@@ -122,6 +126,7 @@
     }));
     // A network is its own entity (M1, 2026-11-19): found by the IRI its members name it with.
     state.networksByUri = new Map(state.spaces.filter(isNetwork).map((n) => [n.uri, n]));
+    for (const s of state.spaces) searchText(s); // normalise search text once, not per keystroke
     const th = json.thresholds;
     if (!th || !th.endpoint_health || !th.operational_state
         || Object.keys(th.endpoint_health).length === 0
@@ -135,6 +140,9 @@
 
   // ───────────────────────────── map
   // Dev: OpenFreeMap (CORS-enabled, no key). Production: swap TILES_URL to self-hosted PMTiles on VPS.
+  // pmtiles.js is not loaded while the basemap is OpenFreeMap. When TILES_URL becomes pmtiles://, add
+  // the pmtiles script to maps-of-making.html (an exact version, with an SRI hash) and register it here:
+  // maplibregl.addProtocol('pmtiles', new pmtiles.Protocol({ metadata: true }).tile).
   const TILES_URL = 'https://tiles.openfreemap.org/planet';
 
   // Basemap transitions dark→light between z6 (space/organism view) and z9 (street/find view).
@@ -209,6 +217,9 @@
   }
 
   let map;
+  // True once the style is parsed and layers can be added. Not map.isStyleLoaded(): that stays
+  // false while any tile is loading, so a filter changed mid-pan would be dropped.
+  let _styleReady = false;
   function initMap() {
     // Story 5.0 AC5 — viewport-first: read ?lat/?lon BEFORE constructing the map so the
     // first tile fetch is the local area (no flyTo on cold load). Absent → world overview.
@@ -254,16 +265,22 @@
       ld.style.opacity = '0';
       setTimeout(() => ld.remove(), 320);
     };
-    // Idempotent ready(): safe to call from styledata, load, or the fallback timeout.
-    // styledata fires when the style is parsed (before tiles), so the loader dismisses early
-    // and markers render; load fires again once tiles are painted for a clean re-render.
-    let readyFired = false;
+    // First paint runs once. style.load fires when the style is parsed (before tiles), so the
+    // loader goes and the spaces appear early; load and the 1.5 s fallback only cover a style
+    // event that came first or tiles that are blocked or very slow.
+    // No permanent styledata handler: every setPaintProperty (the beacon's included) fires
+    // styledata, and a handler there rebuilt the whole layer and the Find list while idle.
+    let readyFired = false, layersFired = false;
     const ready = () => {
       if (!readyFired) { readyFired = true; map.resize(); dismissLoader(); }
-      try { refreshSpacesLayer(); } catch {}
+      if (!_styleReady && map.isStyleLoaded()) _styleReady = true;
+      if (_styleReady && !layersFired) {
+        layersFired = true;
+        try { refreshSpacesLayer(); } catch (e) { console.error('[initMap] first paint failed:', e); }
+      }
     };
-    map.on('styledata', ready);
-    map.on('load', ready);
+    map.once('style.load', () => { _styleReady = true; ready(); });
+    map.once('load', ready);
     // Fallback: tiles blocked or very slow.
     setTimeout(ready, 1500);
 
@@ -305,6 +322,34 @@
     depth:    { seeded: '#3A3A42', dead: '#3A3A42', zombie: '#3A3A42', default: '#0D0D0F' },
   };
   const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 'dead', 'broken'];
+  // The one table of status words. `label` is the short form (chips, list, badges, legend),
+  // `phrase` the sentence on a card's status bar. Each state has one name everywhere.
+  // `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
+  // the data cannot say a space closed, so the words do not either.
+  const STATUS_WORDS = {
+    seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
+    confirmed: { label: 'claimed',     phrase: 'Claimed' },
+    open:      { label: 'open now',    phrase: 'Reports open now' },
+    shut:      { label: 'closed now',  phrase: 'Reports closed now' },
+    aging:     { label: 'going quiet', phrase: 'Going quiet' },
+    zombie:    { label: 'quiet',       phrase: 'No updates in months' },
+    dead:      { label: 'silent',      phrase: 'No updates in years' },
+    broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
+  };
+  function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
+  // "over 2 years", from the threshold that made this space `dead` (a canary may override it).
+  function silentFor(s) {
+    const o = s && s.thresholds_override && s.thresholds_override.operational_state;
+    const t = o || (state.thresholds && state.thresholds.operational_state) || FALLBACK_THRESHOLDS.operational_state;
+    const days = Number(t.dead_days_threshold);
+    if (days >= 730) return `over ${Math.floor(days / 365)} years`;
+    if (days >= 365) return 'over a year';
+    return 'a long time';
+  }
+  function statusPhrase(kind, s) {
+    if (kind === 'dead') return `No updates in ${silentFor(s)}`;
+    return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
+  }
   // NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
   const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
 
@@ -372,7 +417,7 @@ function glyphColorExpr(surface) {
 
   // Idempotent — safe to call after every setStyle (which wipes custom sources/layers).
   function ensureSpacesLayers() {
-    if (!map || !map.getStyle()) return false;
+    if (!map || !_styleReady) return false;
     const surface = currentSurface();
     if (!map.getSource('spaces')) {
       map.addSource('spaces', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, promoteId: 'id' });
@@ -456,14 +501,18 @@ function glyphColorExpr(surface) {
   // The one entry point replacing renderMarkers(): ensure layers exist, push fresh data,
   // re-apply paint + selection. Safe to call before the style is loaded (no-op until ready).
   function refreshSpacesLayer() {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map || !_styleReady) return;
     if (!ensureSpacesLayers()) return;
-    const fc = buildFeatureCollection(filteredSpaces());
+    const visible = filteredSpaces();
+    const fc = buildFeatureCollection(visible);
     const src = map.getSource('spaces');
     if (src) src.setData(fc);
+    _openCoords = fc.features.filter((f) => f.properties.kind === 'open').map((f) => f.geometry.coordinates);
+    updateBeacon();
     applyLadderPaint(isFindActive());
     if (state.selectedId) highlightSelected();
-    updateCounts();
+    updateCounts(visible);
+    return visible;
   }
 
   function wireSpacesClick() {
@@ -483,27 +532,82 @@ function glyphColorExpr(surface) {
 
   // Beacon: A→B ripple on open spaces. Transitions on the layer are zeroed so
   // setPaintProperty takes effect in the same frame — no 300ms GL easing fighting the loop.
-  let _beaconRAF = null;
-  function startBeacon() {
-    if (_beaconRAF) return;
-    const PERIOD = 2400;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const tick = () => {
-      _beaconRAF = requestAnimationFrame(tick);
-      if (!map.getLayer('spaces-glow')) return;
-      if (reduce) {
-        map.setPaintProperty('spaces-glow', 'circle-opacity', 0);
-        return;
-      }
-      const phase = (performance.now() % PERIOD) / PERIOD; // 0→1, snap
-      const dotMul = DOT_SCALE;
+  // Calm by design: two pulses, then a rest with no frames at all, so the map can go idle
+  // between beats and a phone's battery is spared. About 30 fps while it pulses. It does
+  // not run when no open space is in view or the tab is hidden, and never loops under
+  // prefers-reduced-motion (the open spaces keep a still halo instead).
+  const BEACON = { PULSE_MS: 2400, PULSES: 2, REST_MS: 3000, FRAME_MS: 1000 / 30 };
+  const _reduceMotionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let _beaconRAF = null, _beaconRest = null, _beaconStart = 0, _beaconLastFrame = 0;
+  let _beaconWired = false;
+  let _openCoords = []; // [lon, lat] of the open spaces currently drawn (set by refreshSpacesLayer)
+
+  function _glowRadius(expand) {
+    const m = DOT_SCALE;
+    return ['interpolate', ['linear'], ['zoom'], 2, m * (4 + expand * 10), 9, m * (8 + expand * 18), 16, m * (14 + expand * 30)];
+  }
+  function _setGlow(expand, opacity) {
+    if (!map || !map.getLayer('spaces-glow')) return;
+    map.setPaintProperty('spaces-glow', 'circle-radius', _glowRadius(expand));
+    map.setPaintProperty('spaces-glow', 'circle-opacity', opacity);
+  }
+  function _openSpaceInView() {
+    if (!map || !_openCoords.length) return false;
+    const b = map.getBounds();
+    for (const c of _openCoords) if (b.contains(c)) return true;
+    return false;
+  }
+  function _stopBeaconLoop() {
+    if (_beaconRAF) cancelAnimationFrame(_beaconRAF);
+    if (_beaconRest) clearTimeout(_beaconRest);
+    _beaconRAF = null; _beaconRest = null;
+  }
+  function _beaconTick(now) {
+    _beaconRAF = null;
+    const t = now - _beaconStart;
+    if (t >= BEACON.PULSES * BEACON.PULSE_MS) {
+      // Rest: glow off, no frames until the next pair of pulses.
+      _setGlow(0, 0);
+      _beaconRest = setTimeout(() => { _beaconRest = null; updateBeacon(); }, BEACON.REST_MS);
+      return;
+    }
+    if (now - _beaconLastFrame >= BEACON.FRAME_MS - 2) {
+      _beaconLastFrame = now;
+      const phase = (t % BEACON.PULSE_MS) / BEACON.PULSE_MS; // 0→1, snap
       // ease-out expand: fast growth, slow tail; opacity zeroes well before the snap
-      const expand = 1 - Math.pow(1 - phase, 2);
-      map.setPaintProperty('spaces-glow', 'circle-radius',
-        ['interpolate', ['linear'], ['zoom'], 2, dotMul * (4 + expand * 10), 9, dotMul * (8 + expand * 18), 16, dotMul * (14 + expand * 30)]);
-      map.setPaintProperty('spaces-glow', 'circle-opacity', Math.pow(1 - phase, 1.8) * 0.85);
-    };
-    _beaconRAF = requestAnimationFrame(tick);
+      _setGlow(1 - Math.pow(1 - phase, 2), Math.pow(1 - phase, 1.8) * 0.85);
+    }
+    _beaconRAF = requestAnimationFrame(_beaconTick);
+  }
+  // Decide whether the beacon should pulse now; safe to call often (moveend, data refresh).
+  function updateBeacon() {
+    if (!map || !map.getLayer('spaces-glow')) return;
+    if (_reduceMotionMQ && _reduceMotionMQ.matches) {
+      _stopBeaconLoop();
+      _setGlow(0.5, 0.35); // a still halo: open spaces stay findable, nothing moves
+      return;
+    }
+    if (document.hidden || !_openSpaceInView()) {
+      if (_beaconRAF || _beaconRest) { _stopBeaconLoop(); _setGlow(0, 0); }
+      return;
+    }
+    if (_beaconRAF || _beaconRest) return; // pulsing or resting already
+    _beaconStart = performance.now();
+    _beaconLastFrame = 0;
+    _beaconRAF = requestAnimationFrame(_beaconTick);
+  }
+  function startBeacon() {
+    if (!_beaconWired) {
+      _beaconWired = true;
+      map.on('moveend', updateBeacon);
+      document.addEventListener('visibilitychange', updateBeacon);
+      if (_reduceMotionMQ) {
+        const onChange = () => { _stopBeaconLoop(); _setGlow(0, 0); updateBeacon(); };
+        if (_reduceMotionMQ.addEventListener) _reduceMotionMQ.addEventListener('change', onChange);
+        else if (_reduceMotionMQ.addListener) _reduceMotionMQ.addListener(onChange);
+      }
+    }
+    updateBeacon();
   }
 
   // Lightweight popup for embedded maps — no full detail drawer, just identity + a way out.
@@ -511,7 +615,6 @@ function glyphColorExpr(surface) {
   function showEmbedPopup(s, kind, lngLat) {
     if (_embedPopup) _embedPopup.remove();
     const badgeKindClass = { open: 'sp-badge-open', shut: 'sp-badge-shut', confirmed: 'sp-badge-confirmed', broken: 'sp-badge-broken', seeded: 'sp-badge-seeded' };
-    const kindLabel = { seeded: 'unclaimed', confirmed: 'claimed' };
     const deepLink = `https://mapsofmaking.org/?space=${encodeURIComponent(s.id)}`;
 
     const logoBox = el('div', { class: 'sp-logo' });
@@ -534,7 +637,7 @@ function glyphColorExpr(surface) {
         isNetwork(s) ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
           : s.address ? el('div', { class: 'sp-address' }, [s.address]) : null,
         el('div', { class: 'sp-badges-row' }, [
-          el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [kindLabel[kind] || kind]),
+          el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [statusLabel(kind)]),
           ...(s.network_memberships || []).map((n) => networkBadge(n)),
         ]),
       ]),
@@ -658,6 +761,8 @@ function glyphColorExpr(surface) {
   }
 
   function selectSpace(id, opts = {}) {
+    // Opened from a Find result: on a phone the card replaces Find, so it offers the way back.
+    state._detailFromFind = !!opts.fromFind;
     const target = state.spaces.find((x) => x.id === id);
     // A network opens as a network (M1): its members filtered and in view, its card.
     if (target && isNetwork(target)) { openNetwork(target.uri); return; }
@@ -707,6 +812,23 @@ function glyphColorExpr(surface) {
     return (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   }
 
+  // A space's search text, normalised once per loaded file (a WeakMap: a fresh ingest makes fresh
+  // objects, so nothing goes stale). Missing fields are left out, so a space without a city no
+  // longer matches the word "undefined".
+  const _searchText = new WeakMap();
+  function searchText(s) {
+    let hay = _searchText.get(s);
+    if (hay === undefined) {
+      const nets = s.network_memberships || [];
+      hay = normalize([
+        s.name, s.city, countryLabel(s.country_code), s.country_code,
+        ...(s.specialties || []), ...nets, ...nets.map((n) => networkName(n)),
+      ].filter(Boolean).join(' '));
+      _searchText.set(s, hay);
+    }
+    return hay;
+  }
+
   function filteredSpaces() {
     const f = state.filters;
     const q = normalize(state.search.trim());
@@ -718,18 +840,13 @@ function glyphColorExpr(surface) {
         if (!f.statuses.has(tag)) return false;
       }
       if (f.specialties.size && !(s.specialties || []).some((sp) => f.specialties.has(sp))) return false;
-      if (q.length >= 2) {
-        const countryStr = countryLabel(s.country_code) + ' ' + (s.country_code || '');
-        const hay = normalize(s.name + ' ' + s.city + ' ' + countryStr + ' ' + (s.specialties || []).join(' ') + ' ' + (s.network_memberships || []).join(' '));
-        if (!hay.includes(q)) return false;
-      }
+      if (q.length >= 2 && !searchText(s).includes(q)) return false;
       return true;
     });
   }
 
-  function updateCounts() {
+  function updateCounts(visible = filteredSpaces()) {
     if (IS_EMBED) return; // all targets are hidden chrome in embed mode
-    const visible = filteredSpaces();
     const total = state.spaces.length;
     $('#results-count').textContent = String(visible.length);
     $('#drawer-count').textContent = `${visible.length} / ${total}`;
@@ -751,11 +868,7 @@ function glyphColorExpr(surface) {
         if (!f.statuses.has(computeMarker(s))) return false;
       }
       if (excludeGroup !== 'specialties' && f.specialties.size && !(s.specialties || []).some((sp) => f.specialties.has(sp))) return false;
-      if (q.length >= 2) {
-        const countryStr = countryLabel(s.country_code) + ' ' + (s.country_code || '');
-        const hay = normalize(s.name + ' ' + s.city + ' ' + countryStr + ' ' + (s.specialties || []).join(' ') + ' ' + (s.network_memberships || []).join(' '));
-        if (!hay.includes(q)) return false;
-      }
+      if (q.length >= 2 && !searchText(s).includes(q)) return false;
       return true;
     });
   }
@@ -772,8 +885,7 @@ function glyphColorExpr(surface) {
 
     renderChips('#chips-network', networks, state.filters.networks, {}, filteredSpacesExcluding('networks'), active);
     renderChips('#chips-country', countries.map((c) => [c, countryLabel(c)]), state.filters.countries, {}, filteredSpacesExcluding('countries'), active);
-    const chipLabel = { seeded: 'unclaimed', confirmed: 'claimed', open: 'open now', shut: 'closed now', aging: 'going quiet', zombie: 'quiet', dead: 'closed' };
-    renderChips('#chips-status', statuses.map((s) => [s, chipLabel[s] || s]), state.filters.statuses, { swatch: true }, filteredSpacesExcluding('statuses'), active);
+    renderChips('#chips-status', statuses.map((s) => [s, statusLabel(s)]), state.filters.statuses, { swatch: true }, filteredSpacesExcluding('statuses'), active);
     renderChips('#chips-spec', specialties, state.filters.specialties, {}, filteredSpacesExcluding('specialties'), active);
   }
 
@@ -949,7 +1061,7 @@ function glyphColorExpr(surface) {
           el('div', { class: 'meta' }, [locationStr + networkStr]),
           el('div', { class: 'tags' }, (s.specialties || []).slice(0, 4).map((sp) => el('span', { class: 'tag' }, [sp]))),
         ]),
-        el('span', { class: `status-label ${net ? '' : kind}`, style: { alignSelf: 'flex-start' } }, [net ? 'network' : kind])
+        el('span', { class: `status-label ${net ? '' : kind}`, style: { alignSelf: 'flex-start' } }, [net ? 'network' : statusLabel(kind)])
       ]);
       host.appendChild(item);
     }
@@ -1021,6 +1133,21 @@ function glyphColorExpr(surface) {
     return [];
   }
 
+  // mailto: for an email handle (SpaceAPI's email, ml, issue_mail), tel: for a phone one; else null.
+  const _EMAIL_RE = /^[^\s@:/]+@[^\s@:/]+\.[^\s@:/]+$/;
+  function _contactHref(type, value) {
+    const v = String(value || '').trim();
+    if (/^(mailto|tel):/i.test(v)) return v;
+    const t = String(type || '').toLowerCase();
+    if (['email', 'ml', 'issue_mail'].includes(t) && _EMAIL_RE.test(v)) return 'mailto:' + v;
+    if ((t === 'phone' || t.startsWith('phone_')) && /^\+?[\d\s\-.()/]{5,}$/.test(v)) {
+      // "+32 (0)2 …": the (0) is dialled only from inside the country, never after the +32.
+      const num = v.startsWith('+') ? v.replace(/\(0\)/g, '') : v;
+      return 'tel:' + num.replace(/[\s()/]/g, '');
+    }
+    return null;
+  }
+
   // ───────────────────────────── detail drawer
   function renderDetail() {
     const body = $('#detail-body');
@@ -1029,6 +1156,13 @@ function glyphColorExpr(surface) {
     if (!s) {
       body.appendChild(el('div', { style: { padding: '24px', color: 'var(--muted)' } }, ['Click a pin to see details.']));
       return;
+    }
+    // On a phone the card replaces Find; this brings the same results back (desktop keeps both open).
+    if (state._detailFromFind && !isDesktop()) {
+      body.appendChild(el('button', {
+        class: 'btn sp-back', type: 'button', style: { margin: '10px 14px 0' },
+        onclick: () => setDrawer('find'),
+      }, ['← Back to results']));
     }
     const kind = computeMarker(s);
     // A network's card (M1, 2026-11-19): a variant of the space's, under its own title.
@@ -1072,7 +1206,6 @@ function glyphColorExpr(surface) {
       logoBox.appendChild(_logoPlaceholder());
     }
     const badgeKindClass = { open: 'sp-badge-open', shut: 'sp-badge-shut', confirmed: 'sp-badge-confirmed', broken: 'sp-badge-broken', seeded: 'sp-badge-seeded' };
-    const kindLabel = { seeded: 'unclaimed', confirmed: 'claimed' };
     body.appendChild(el('div', { class: 'sp-hero' }, [
       el('div', { class: 'sp-name-row' }, [
         el('div', { class: 'sp-name' }, [s.name]),
@@ -1083,7 +1216,7 @@ function glyphColorExpr(surface) {
         ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
         : el('div', { class: 'sp-address' }, [s.address || el('em', { class: 'sp-fact-empty' }, ['address not provided'])]),
       el('div', { class: 'sp-badges-row' }, [
-        el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [kindLabel[kind] || kind]),
+        el('span', { class: `sp-badge ${badgeKindClass[kind] || 'sp-badge-tag'}` }, [statusLabel(kind)]),
         ...(s.network_memberships || []).map((n) => networkBadge(n)),
         s.open_for_hosting ? el('span', { class: 'sp-badge sp-badge-tag' }, ['open for hosting']) : null,
       ]),
@@ -1104,8 +1237,7 @@ function glyphColorExpr(surface) {
     if (kind !== 'seeded') {
       const dotClass = ['aging', 'zombie'].includes(kind) ? 'sp-dot sp-dot-stale'
         : kind === 'broken' ? 'sp-dot sp-dot-error' : 'sp-dot';
-      const statusPhrases = { open: 'Reports open now', shut: 'Reports close now', confirmed: 'Claimed', broken: 'Endpoint issue', aging: 'Going quiet', zombie: 'No updates in months', dead: 'Permanently closed' };
-      const phrase = statusPhrases[kind] || kind;
+      const phrase = statusPhrase(kind, s);
       const lastMs = _lastActivity(s);
       body.appendChild(el('div', { class: 'sp-status-bar' }, [
         el('div', { class: 'sp-status-left' }, [
@@ -1143,16 +1275,20 @@ function glyphColorExpr(surface) {
       // Contact — always rendered
       factsKids.push(el('span', { class: 'sp-fact-key' }, ['Contact']));
       const hasContact = _contactHandles(s.contact).length > 0;
-      // Each handle: its picto; a link opens (http(s) only), anything else is copied.
+      // Each handle: its picto; a link opens (http(s) in a new tab, an email address in the mail app,
+      // a phone number in the dialler), anything else (IRC, Matrix, a handle) is copied.
       const channelsFor = (contact) => {
         const channelsDiv = el('div', { class: 'sp-channels' });
         for (const { type, value } of _contactHandles(contact)) {
           const opens = /^https?:\/\//i.test(value);
+          const dial = _contactHref(type, value);
           const btn = el('button', { class: 'sp-channel', title: `${type}: ${value}`, 'aria-label': `${type}: ${value}`, type: 'button' }, []);
           btn.appendChild(_contactChannel(type));
           btn.addEventListener('click', () => {
             if (opens) {
               window.open(value, '_blank', 'noopener');
+            } else if (dial) {
+              window.location.href = dial;
             } else {
               navigator.clipboard.writeText(value).then(() => {
                 btn.textContent = '✓';
@@ -1267,7 +1403,7 @@ function glyphColorExpr(surface) {
       } else if (kind === 'dead') {
         body.appendChild(el('div', { class: 'sp-section' }, [
           el('div', { class: 'sp-section-label' }, ['Space status']),
-          el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['This space is permanently closed.']),
+          el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`This listing has had no updates in ${silentFor(s)}. The space may have moved or closed: check its website before you visit.`]),
         ]));
       }
 
@@ -1404,7 +1540,7 @@ function glyphColorExpr(surface) {
                 btn.after(msg);
                 setTimeout(() => msg.remove(), 3000);
               } else if (ok) {
-                fetch(`/data/spaces.geojson?t=${Date.now()}`)
+                fetch(DATA_URL, { cache: 'no-cache' })
                   .then(r => r.json())
                   .then(geoJson => {
                     ingestGeoJSON(geoJson);
@@ -1797,7 +1933,7 @@ function glyphColorExpr(surface) {
       for (let attempt = 0; attempt < 6; attempt++) {
         if (attempt > 0) await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
         try {
-          const geoResp = await fetch(`/data/spaces.geojson?t=${Date.now()}`);
+          const geoResp = await fetch(DATA_URL, { cache: 'no-cache' });
           if (!geoResp.ok) continue;
           const geoJson = await geoResp.json();
           // A proxied error body parses as valid JSON and would empty the map.
@@ -1873,62 +2009,87 @@ function glyphColorExpr(surface) {
   }
 
   // ───────────────────────────── drawers / UI wiring
+  const DRAWER_IDS = {
+    find: 'drawer-find', preset: 'drawer-preset',
+    addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer',
+  };
+  // Desktop has room for Find (left) and a space's card (right) side by side; a phone has one sheet.
+  const _desktopMQ = window.matchMedia ? window.matchMedia('(min-width: 768px)') : null;
+  function isDesktop() { return _desktopMQ ? _desktopMQ.matches : window.innerWidth >= 768; }
+  function isDrawerOpen(name) {
+    const node = document.getElementById(DRAWER_IDS[name]);
+    return !!node && node.classList.contains('open');
+  }
+  // state.openDrawer is the drawer in front (the one Esc closes). On desktop, Find may stay open
+  // behind a card opened from its results, so browsing results does not mean reopening Find.
   function setDrawer(name) {
-    // Detail & addurl share the right slot — close the other first
-    const prev = state.openDrawer;
-    if (prev && prev !== name) closeDrawer(prev);
-    if (!name) { state.openDrawer = null; return; }
+    if (!name) { if (state.openDrawer) closeDrawer(state.openDrawer); return; }
+    const keepFind = name === 'detail' && isDesktop();
+    for (const other of Object.keys(DRAWER_IDS)) {
+      if (other !== name && isDrawerOpen(other) && !(keepFind && other === 'find')) closeDrawer(other);
+    }
     state.openDrawer = name;
-    const id = ({
-      find: 'drawer-find', preset: 'drawer-preset',
-      addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer'
-    })[name];
-    const node = document.getElementById(id);
+    const node = document.getElementById(DRAWER_IDS[name]);
     if (!node) return;
     node.classList.add('open');
     node.setAttribute('aria-hidden', 'false');
     // Sync top-bar pressed state
     syncTopbar();
-    // Focus handling
-    const focusable = node.querySelector('input, button, [tabindex]');
-    if (focusable && name !== 'detail') focusable.focus({ preventScroll: true });
+    // Focus handling. Find focuses its search box, never Reset (Enter there wiped the filters);
+    // on a phone it focuses nothing, so the on-screen keyboard does not cover the results.
+    if (name === 'find') {
+      if (isDesktop()) $('#search-input').focus({ preventScroll: true });
+    } else if (name !== 'detail') {
+      const focusable = node.querySelector('input, button, [tabindex]');
+      if (focusable) focusable.focus({ preventScroll: true });
+    }
     // Update preset code if opening preset
     if (name === 'preset') renderPresetPreview();
     // Reset addurl form when re-opening (clears post-confirmation screen)
     if (name === 'addurl') { _resetAddUrlForm(); }
   }
   function closeDrawer(name) {
-    const id = ({
-      find: 'drawer-find', preset: 'drawer-preset',
-      addurl: 'drawer-addurl', detail: 'drawer-detail', bot: 'bot-drawer'
-    })[name];
-    const node = document.getElementById(id);
+    const node = document.getElementById(DRAWER_IDS[name]);
     if (!node) return;
     node.classList.remove('open');
     node.setAttribute('aria-hidden', 'true');
-    if (state.openDrawer === name) state.openDrawer = null;
+    // Closing a card that sat beside Find leaves Find in front.
+    if (state.openDrawer === name) state.openDrawer = name !== 'find' && isDrawerOpen('find') ? 'find' : null;
     syncTopbar();
   }
   function toggleDrawer(name) {
-    if (state.openDrawer === name) closeDrawer(name);
+    if (isDrawerOpen(name)) closeDrawer(name);
     else setDrawer(name);
   }
   function syncTopbar() {
-    $('#btn-find').setAttribute('aria-pressed', state.openDrawer === 'find' ? 'true' : 'false');
-    $('#btn-preset').setAttribute('aria-pressed', state.openDrawer === 'preset' ? 'true' : 'false');
-    $('#btn-addurl').setAttribute('aria-pressed', state.openDrawer === 'addurl' ? 'true' : 'false');
-    $('#btn-bot').setAttribute('aria-expanded', state.openDrawer === 'bot' ? 'true' : 'false');
+    $('#btn-find').setAttribute('aria-pressed', isDrawerOpen('find') ? 'true' : 'false');
+    $('#btn-preset').setAttribute('aria-pressed', isDrawerOpen('preset') ? 'true' : 'false');
+    $('#btn-addurl').setAttribute('aria-pressed', isDrawerOpen('addurl') ? 'true' : 'false');
+    $('#btn-bot').setAttribute('aria-expanded', isDrawerOpen('bot') ? 'true' : 'false');
     // When bot drawer is open, hide the FAB
-    $('#btn-bot').style.display = state.openDrawer === 'bot' ? 'none' : 'flex';
+    $('#btn-bot').style.display = isDrawerOpen('bot') ? 'none' : 'flex';
+    // The legend moves out from under Find (see .find-open in the stylesheet).
+    document.body.classList.toggle('find-open', isDrawerOpen('find'));
   }
 
   function wireUI() {
+    // Legend words come from the same table as the chips, the list and the cards.
+    for (const node of $$('.legend [data-status]')) {
+      const w = statusLabel(node.dataset.status);
+      node.textContent = w.charAt(0).toUpperCase() + w.slice(1);
+    }
     const logoEl = $('#logo-shortcut');
     if (logoEl) {
-      const openMS = () => selectSpace('mother-sands', { fly: true });
-      logoEl.addEventListener('click', openMS);
+      // The logo is the way home: the whole map, no card open. (It used to open Mother Sand,
+      // the pipeline's test space, which newcomers took for a real place.)
+      const goHome = () => {
+        if (state.openDrawer === 'detail') setDrawer(null);
+        if (state.selectedId) { state.selectedId = null; highlightSelected(); }
+        flyToOverview();
+      };
+      logoEl.addEventListener('click', goHome);
       logoEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openMS(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); }
       });
     }
     $('#btn-find').addEventListener('click', () => toggleDrawer('find'));
@@ -1950,7 +2111,7 @@ function glyphColorExpr(surface) {
       _pdTarget = null;
       if (dx > 8 || dy > 8) return; // scroll gesture — ignore
       e.preventDefault();
-      selectSpace(btn.dataset.sid, { fly: true });
+      selectSpace(btn.dataset.sid, { fly: true, fromFind: true });
     });
     $('#results-list').addEventListener('pointercancel', () => { _pdTarget = null; });
     // Keyboard (Enter/Space on a focused row): a click with no pointer behind it (detail 0), so a
@@ -1958,7 +2119,7 @@ function glyphColorExpr(surface) {
     $('#results-list').addEventListener('click', (e) => {
       if (e.detail !== 0) return;
       const btn = e.target.closest('.result[data-sid]');
-      if (btn) selectSpace(btn.dataset.sid, { fly: true });
+      if (btn) selectSpace(btn.dataset.sid, { fly: true, fromFind: true });
     });
 $('#btn-preset').addEventListener('click', () => {
       // Toolbar entry = filter-preset builder; start clean (embedSpace path sets these).
@@ -2041,11 +2202,18 @@ $('#btn-preset').addEventListener('click', () => {
 
     // Search
     const si = $('#search-input');
-    si.addEventListener('input', () => {
+    // Debounced: a burst of keystrokes filters the 3,000+ spaces once, not once per key.
+    let _searchTimer = null;
+    const runSearch = () => {
+      clearTimeout(_searchTimer);
       state.search = si.value;
       buildFilterChips();
-      refreshSpacesLayer();
-      debouncedFit(filteredSpaces());
+      const visible = refreshSpacesLayer() || filteredSpaces();
+      debouncedFit(visible);
+    };
+    si.addEventListener('input', () => {
+      clearTimeout(_searchTimer);
+      _searchTimer = setTimeout(runSearch, 120);
     });
 
     $('#btn-reset-filters').addEventListener('click', () => {
@@ -2054,9 +2222,8 @@ $('#btn-preset').addEventListener('click', () => {
       state.filters.statuses.clear();
       state.filters.specialties.clear();
       state.search = '';
-      const searchInput = $('#search-input');
-      searchInput.value = '';
-      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      $('#search-input').value = '';
+      runSearch(); // at once, not debounced: Reset is one deliberate action
       flyToOverview();
     });
 
@@ -2115,11 +2282,6 @@ $('#btn-preset').addEventListener('click', () => {
           const iv = setInterval(() => { if (typeof maplibregl !== 'undefined') { clearInterval(iv); r(); } }, 40);
         });
       }
-      // Register PMTiles protocol — used when TILES_URL switches to self-hosted pmtiles:// in production
-      if (typeof pmtiles !== 'undefined') {
-        const protocol = new pmtiles.Protocol({ metadata: true });
-        maplibregl.addProtocol('pmtiles', protocol.tile);
-      }
       // Embed mode: slim render path. No chrome wiring, no preferences, no poller —
       // just map + markers + the deep-linked view. Keeps the host page lightweight.
       if (IS_EMBED) {
@@ -2150,7 +2312,7 @@ $('#btn-preset').addEventListener('click', () => {
           if (_lastKnownRun === null) { _lastKnownRun = last_run; return; }
           if (last_run === _lastKnownRun) return;
           _lastKnownRun = last_run;
-          const geo = await fetch(`/data/spaces.geojson?t=${Date.now()}`);
+          const geo = await fetch(DATA_URL, { cache: 'no-cache' });
           if (!geo.ok) return;
           const geoJson = await geo.json();
           ingestGeoJSON(geoJson);
