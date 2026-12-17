@@ -28,7 +28,11 @@ export function selectSpace(id, opts = {}) {
   showDetail(id);
   if (opts.fly) {
     const s = state.spaces.find((x) => x.id === id);
-    if (s && s.coordinates) map.flyTo({ center: [s.coordinates.lon, s.coordinates.lat], zoom: Math.max(map.getZoom(), 8), speed: 1.2 });
+    if (s && s.coordinates) {
+      // On a phone the card is a sheet over the lower half: the space lands in the part of the map left clear.
+      const offset = isDesktop() ? [0, 0] : [0, -Math.round(window.innerHeight * 0.25)];
+      map.flyTo({ center: [s.coordinates.lon, s.coordinates.lat], zoom: Math.max(map.getZoom(), 8), speed: 1.2, offset });
+    }
   }
 }
 
