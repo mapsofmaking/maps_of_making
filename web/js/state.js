@@ -3,6 +3,7 @@
 import { FALLBACK_THRESHOLDS, computeMarker } from './freshness.js';
 import { areaLabel } from './labels.js';
 import { filterSpaces, spaceSearchText, isFindActive as findIsActive } from './filter.js';
+import { networkDisplayName } from './provenance.js';
 
 // ───────────────────────────── state
 export const state = {
@@ -23,6 +24,8 @@ export const state = {
   _detailFromFind: false,    // the open card was picked from Find's results
   geojsonGeneratedAt: null,  // generated_at of the loaded spaces.geojson
   networksByUri: new Map(),
+  networks: {},              // the file's network registry: {slug: {iri, name, ...}} (empty in an older file)
+  lean: false,               // the slim index is loaded: address, website... come with the detail file (data.js)
 };
 
 // Cross-origin-safe: window.frameElement throws SecurityError across origins (the real
@@ -51,10 +54,10 @@ export function networkAreaLine(s) {
 
 // A network is its own entity, `urn:mak:network/<slug>`: the IRI its members name with mom:memberOf.
 export function networkByUri(iri) { return (state.networksByUri && state.networksByUri.get(iri)) || null; }
-// Its name when the network is on the map, else the slug its members give (a seeded label: VOW).
+// Its display name: the file's registry first, then the network on the map, else the slug its members
+// give (a seeded label: VOW).
 export function networkName(iri) {
-  const n = networkByUri(iri);
-  return n && n.name ? n.name : String(iri).split('/').pop().replace(/-/g, ' ').toUpperCase();
+  return networkDisplayName(iri, state.networks, networkByUri);
 }
 // The member spaces: the ids the map materialized (`members`), else those that name its IRI.
 export function membersOf(n) {

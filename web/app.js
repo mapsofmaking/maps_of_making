@@ -9,7 +9,7 @@
 import { $, $$, el } from './js/dom.js';
 import { statusLabel } from './js/labels.js';
 import { state, IS_EMBED, isFindActive } from './js/state.js';
-import { loadData, fetchData, ingestGeoJSON } from './js/data.js';
+import { loadData, fetchData, ingestGeoJSON, setIndexReloader } from './js/data.js';
 import { map, initMap, refreshSpacesLayer, highlightSelected, flyToOverview } from './js/map.js';
 import { setDrawer, closeDrawer, toggleDrawer } from './js/drawers.js';
 import { buildFilterChips, updateCounts, wireFind } from './js/find.js';
@@ -178,6 +178,8 @@ async function reloadData() {
   renderDetail();
   updateCounts();
 }
+// A card that finds its detail file newer than the index asks for the index again (data.js).
+setIndexReloader(reloadData);
 // Back online while the offline notice shows: fetch the live data again.
 window.addEventListener('online', () => {
   const note = document.getElementById('offline-note');
