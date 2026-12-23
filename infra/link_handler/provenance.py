@@ -1,7 +1,7 @@
 """How a space got on the map, and whether it is a real one.
 
 Listed or registered. 3,100 of the 3,200 spaces were put on the map by someone else: a network's list (FabNet, VOW,
-FabTafel) or the SpaceAPI directory. Only about 40 registered themselves. The card tells the two apart ("Listed by VOW,
+FabTafel) or the SpaceAPI directory. Only about 40 registered themselves. The card tells the two apart ("Listed from VOW,
 not yet registered", with the invitation to register), so each feature carries:
 
     provenance: {registered: bool, via: str, listed_by: [network slug, ...]}

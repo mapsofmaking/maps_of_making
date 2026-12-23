@@ -33,7 +33,7 @@ export function badgeClass(kind) { return BADGE_CLASS[kind] || 'sp-badge-tag'; }
 // NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
 export const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
 
-// "Listed by VOW, not yet registered": who put a space on the map when the space did not register itself.
+// "Listed from VOW, not yet registered": who put a space on the map when the space did not register itself.
 // `names` are display names ("FabNet", "VOW"); with none the sentence still says what is true.
 // `slugs` are the same lists as provenance gives them (listed_by). A space the SpaceAPI directory lists
 // already keeps its details live through its own SpaceAPI file, so "not yet registered" would be wrong:
@@ -45,7 +45,7 @@ export function listedByPhrase(names, slugs) {
   const suffix = listedViaSpaceApi(slugs) ? '' : ', not yet registered';
   if (!list.length) return suffix ? 'Listed' + suffix : 'Listed';
   const who = list.length === 1 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
-  return `Listed by ${who}${suffix}`;
+  return `Listed from ${who}${suffix}`;
 }
 // The invitation under it.
 export const REGISTER_INVITE = 'Is this your space? Register it to keep its details live on the map.';
