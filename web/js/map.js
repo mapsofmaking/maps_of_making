@@ -7,6 +7,7 @@ import { setDrawer } from './drawers.js';
 import { updateCounts } from './find.js';
 import { selectSpace } from './detail.js';
 import { showEmbedPopup } from './embed.js';
+import { tapReach, nearestTo } from './tap.js';
 import { overviewCamera, landingCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart, CAMERA_PITCH } from './globe.js';
 
 // ───────────────────────────── map
@@ -173,8 +174,7 @@ export function initMap() {
 
   // Close drawers + deselect when clicking the map background (not on a GL point).
   map.on('click', (e) => {
-    const hits = map.queryRenderedFeatures(e.point, { layers: ['spaces-point'] });
-    if (hits && hits.length) return;
+    if (spaceAt(e)) return;
     if (state.selectedId) {
       state.selectedId = null;
       highlightSelected();
@@ -357,11 +357,29 @@ export function refreshSpacesLayer() {
   return visible;
 }
 
+// The space a click or tap means, or null. A mouse must be on the dot; a finger gets the nearest
+// dot within its reach (tap.js).
+function spaceAt(e) {
+  if (!map.getLayer('spaces-point')) return null;
+  const layers = ['spaces-point'];
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const r = tapReach(e.originalEvent?.pointerType, coarse);
+  if (!r) return map.queryRenderedFeatures(e.point, { layers })[0] || null;
+  const { x, y } = e.point;
+  const near = map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
+  return nearestTo(e.point, near, (f) => {
+    const at = new maplibregl.LngLat(...f.geometry.coordinates);
+    // On the globe a dot can be behind the planet.
+    try { if (map.transform.isLocationOccluded(at)) return null; } catch {}
+    return map.project(at);
+  }, r);
+}
+
 export function wireSpacesClick() {
   if (map._spacesClickWired) return;
   map._spacesClickWired = true;
-  map.on('click', 'spaces-point', (e) => {
-    const f = e.features && e.features[0];
+  map.on('click', (e) => {
+    const f = spaceAt(e);
     if (!f) return;
     const s = state.spaces.find((x) => x.id === f.properties.id);
     if (!s) return;
