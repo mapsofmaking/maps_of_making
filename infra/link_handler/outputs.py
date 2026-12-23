@@ -28,6 +28,7 @@ INDEX_FIELDS = (
     "specialties", "capabilities", "network_memberships", "members", "area_served",
     "open_now", "last_open_change", "observed_at", "updated_at", "last_fetch_status", "thresholds_override",
     "source", "provenance", "test", "directory_left_at",
+    "collective",
 )
 _INDEX = frozenset(INDEX_FIELDS)
 

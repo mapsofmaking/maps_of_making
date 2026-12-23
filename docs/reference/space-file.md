@@ -213,6 +213,20 @@ names this network (below), false when only the space's file does. 404 `not_a_ne
 address isn't a registered network; a network the map hasn't redrawn yet has
 no members.
 
+**Asking to join.** A network's feature has `collective`, the address of its
+public collective description (`collective.ttl` at its pod's root, else
+`config.ttl`), when that file describes one collective with a name, a roster and
+an `ldp:inbox` to ask at. Absent otherwise. It is read with the network's name
+(`infra/link_handler/network_names.py`), once a day, every hour while there is
+none; a failed read keeps the last one, a file no longer public drops it.
+
+`GET /api/collectives?q=<text>` finds those networks by name or part of one
+(case and accents ignored), or by exact id (`network_vulca`):
+`{collectives: [{id, name, description, collective}]}`, best match first, at most
+10, `description` null when there is none; test entries are left out. Under 2
+characters: 400 `bad_query`. Any origin may read it, errors included (the
+backoffice's search does).
+
 **Moving a network registered before M1.** A record found by its address (or a
 claimed seed) under the other kind's prefix moves: a network in
 `urn:mak:space/<slug>` is written to `urn:mak:network/<slug>` and the old
@@ -226,6 +240,14 @@ changed kind). Registering a network's address again migrates it.
   to join (solid-kit ADR 006 §2), and takes it out when it leaves. The map reads
   it at every tick (`infra/link_handler/account.py`); `space.ttl` says nothing
   about it and needs no line for it.
+  - An account whose WebID is a file outside the pod, that apps can't write
+    (OpenFab: `https://id.openfab.be/profile/card#me`), declares it in the pod's
+    `profile/about.ttl`, its extended profile (solid-kit ADR 002, amendment). The
+    map counts it when that WebID's own document names this pod as its
+    `pim:storage` and links `about.ttl` (`rdfs:seeAlso` or
+    `foaf:isPrimaryTopicOf`). The document must be on https and the public
+    internet, without a redirect. For the pod's own WebID, `profile/card` must
+    link `about.ttl`.
   - The pod's root is the one the server names for the file (`Link`,
     `solid:storageDescription`); the profile counts only when its subject names
     that root as its `pim:storage`.
@@ -233,9 +255,9 @@ changed kind). Registering a network's address again migrates it.
     pod, or `config.ttl#…`, its address before the move (ADR 006 §10).
   - Only networks registered on the map are kept: what else an account belongs to
     is not shown.
-  - A profile that can't be read this time (timeout, server error, broken file)
-    keeps what was known. One that is no longer public (401, 403, 404) declares
-    nothing.
+  - A profile that can't be read this time (timeout, server error, broken file),
+    any of these documents, keeps what was known. One that is no longer public
+    (401, 403, 404) declares nothing.
   - Joining or leaving does not change `mom:updatedAt`: the space's file didn't
     change.
 - **The space's own file**, for a network with no collective to join

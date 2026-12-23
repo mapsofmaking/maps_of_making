@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { networkSlug, networkDisplayName, listedByNames, isListedOnly } from '../js/provenance.js';
-import { listedByPhrase, leftDirectoryPhrase, registerInvite, registerHref, REGISTER_INVITE } from '../js/labels.js';
+import { listedByPhrase, leftDirectoryPhrase, registerInvite, registerHref, joinHref, REGISTER_INVITE } from '../js/labels.js';
 
 const registry = {
   vow: { iri: 'urn:mak:network/vow', name: 'Vlaamse Open Werkplaatsen', registered: false, listed: true },
@@ -69,4 +69,20 @@ test('Register this space links to home, with the space id', () => {
   assert.equal(registerHref('hackerspace-gent'), 'https://home.mapsofmaking.org/?space=hackerspace-gent');
   assert.equal(registerHref('a b&c'), 'https://home.mapsofmaking.org/?space=a%20b%26c');
   assert.equal(registerHref(''), 'https://home.mapsofmaking.org/');
+});
+
+test('Request to join links to the backoffice, with the address of the collective', () => {
+  assert.equal(joinHref('https://vulca.pod.mapsofmaking.org/collective.ttl'),
+    'https://backoffice.mapsofmaking.org/?collective=https://vulca.pod.mapsofmaking.org/collective.ttl');
+  // what would break the link is encoded, and reads back the same
+  const odd = 'https://pod.example/a b/config.ttl?x=1&y=2#z+é';
+  assert.equal(joinHref(odd), 'https://backoffice.mapsofmaking.org/?collective=https://pod.example/a%20b/config.ttl%3Fx%3D1%26y%3D2%23z%2B%C3%A9');
+  assert.equal(new URL(joinHref(odd)).searchParams.get('collective'), odd);
+});
+
+test('no join link without a full https address', () => {
+  for (const bad of [undefined, null, '', 42, {}, 'http://vulca.pod.mapsofmaking.org/collective.ttl', 'javascript:alert(1)',
+    'vulca.pod.mapsofmaking.org/collective.ttl', '/collective.ttl', 'https:', 'https://', 'https://exa mple/collective.ttl']) {
+    assert.equal(joinHref(bad), null, String(bad));
+  }
 });

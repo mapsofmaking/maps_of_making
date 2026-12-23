@@ -55,6 +55,17 @@ export function registerInvite(slugs) { return listedViaSpaceApi(slugs) ? REGIST
 // can prefill its form.
 export const HOME_URL = 'https://home.mapsofmaking.org/';
 export function registerHref(id) { return id ? HOME_URL + '?space=' + encodeURIComponent(id) : HOME_URL; }
+// Where "Request to join →" goes: the backoffice, with the address of the network's public collective
+// description. ":" and "/" stay readable, as in the backoffice's own invitation links; the rest is encoded.
+// null (no button) unless the address is a full https one: it comes from the data file.
+export const BACKOFFICE_URL = 'https://backoffice.mapsofmaking.org/';
+export const JOIN_LABEL = 'Request to join →';
+export const JOIN_NOTE = 'You can create an account on the way. The network answers your request.';
+export function joinHref(address) {
+  if (typeof address !== 'string' || !/^https:\/\//i.test(address)) return null;
+  try { new URL(address); } catch (e) { return null; }
+  return BACKOFFICE_URL + '?collective=' + encodeURIComponent(address).replace(/%3A/g, ':').replace(/%2F/g, '/');
+}
 // A seeded space the SpaceAPI directory no longer lists (directory_left_at, an ISO date).
 export function leftDirectoryPhrase(iso, locale) {
   const d = new Date(iso);
