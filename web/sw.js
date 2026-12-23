@@ -12,7 +12,7 @@
 //
 // Bump CACHE when the precache list changes; activate drops the older caches.
 // web/test/sw.test.js checks that every module in web/js is precached.
-const CACHE = 'mom-shell-v3';
+const CACHE = 'mom-shell-v4';
 // The data files, each kept under its own path. The index is what the map needs; the detail file is
 // read when a card opens; spaces.geojson is the whole list in one (the fallback).
 const INDEX = '/data/spaces.index.json';
@@ -49,6 +49,7 @@ const SHELL = [
   '/js/places.js',
   '/js/provenance.js',
   '/js/state.js',
+  '/js/tap.js',
   '/fonts/fonts.css',
   '/fonts/inter-tight-latin.woff2',
   '/fonts/jetbrains-mono-latin.woff2',
