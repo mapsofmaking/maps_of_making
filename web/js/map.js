@@ -357,14 +357,12 @@ export function refreshSpacesLayer() {
   return visible;
 }
 
-// The space a click or tap means, or null. A mouse must be on the dot; a finger gets the nearest
-// dot within its reach (tap.js).
+// The space a click or tap means, or null: the nearest dot within the pointer's reach (tap.js).
 function spaceAt(e) {
   if (!map.getLayer('spaces-point')) return null;
   const layers = ['spaces-point'];
   const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   const r = tapReach(e.originalEvent?.pointerType, coarse);
-  if (!r) return map.queryRenderedFeatures(e.point, { layers })[0] || null;
   const { x, y } = e.point;
   const near = map.queryRenderedFeatures([[x - r, y - r], [x + r, y + r]], { layers });
   return nearestTo(e.point, near, (f) => {
@@ -372,7 +370,7 @@ function spaceAt(e) {
     // On the globe a dot can be behind the planet.
     try { if (map.transform.isLocationOccluded(at)) return null; } catch {}
     return map.project(at);
-  }, r);
+  }, r) || map.queryRenderedFeatures(e.point, { layers })[0] || null; // on a large dot, past the reach from its centre
 }
 
 export function wireSpacesClick() {
@@ -386,8 +384,12 @@ export function wireSpacesClick() {
     if (IS_EMBED) showEmbedPopup(s, f.properties.kind, f.geometry.coordinates);
     else selectSpace(s.id, { fly: false });
   });
-  map.on('mouseenter', 'spaces-point', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'spaces-point', () => { map.getCanvas().style.cursor = ''; });
+  // The hand shows exactly where a click would select. Not while a button is down: that is a drag.
+  map.on('mousemove', (e) => {
+    if (e.originalEvent.buttons) return;
+    map.getCanvas().style.cursor = spaceAt(e) ? 'pointer' : '';
+  });
+  map.on('mouseout', () => { map.getCanvas().style.cursor = ''; });
 }
 
 // Beacon: A→B ripple on open spaces. Transitions on the layer are zeroed so
