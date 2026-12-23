@@ -149,7 +149,7 @@
       }
     },
     {
-      "name": "updated 200 days ago: going quiet, louder than open",
+      "name": "updated 200 days ago: unchanged 6+ months, louder than open",
       "space": {
         "observed_at": "2026-06-01T11:55:00Z",
         "updated_at": "2025-11-13T12:00:00Z",
@@ -300,7 +300,7 @@
       }
     },
     {
-      "name": "a canary's override, 3 seconds: going quiet",
+      "name": "a canary's override, 3 seconds: unchanged 6+ months",
       "space": {
         "observed_at": "2026-06-01T12:00:00Z",
         "updated_at": "2026-06-01T11:59:57Z",

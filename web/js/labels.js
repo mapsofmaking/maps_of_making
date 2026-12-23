@@ -7,22 +7,23 @@ export const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 
 
 // The one table of status words. `label` is the short form (chips, list, badges, legend),
 // `phrase` the sentence on a card's status bar. Each state has one name everywhere.
-// `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
-// the data cannot say a space closed, so the words do not either.
+// `aging`, `zombie` and `dead` only mean that the details have not changed for a long time (6 months, 1 year and 2 years,
+// config.yaml's operational_state): the data cannot say a space closed or went quiet, so the words do not either
+// (Jason, 2026-12-23). The labels name the default delays: change them with the thresholds (labels.test.js checks).
 export const STATUS_WORDS = {
   seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
   confirmed: { label: 'claimed',     phrase: 'Claimed' },
   open:      { label: 'open now',    phrase: 'Reports open now' },
   shut:      { label: 'closed now',  phrase: 'Reports closed now' },
-  aging:     { label: 'going quiet', phrase: 'Going quiet' },
-  zombie:    { label: 'quiet',       phrase: 'No updates in months' },
-  dead:      { label: 'silent',      phrase: 'No updates in years' },
+  aging:     { label: 'unchanged 6+ months', phrase: 'Details unchanged for over 6 months' },
+  zombie:    { label: 'unchanged 1+ year', phrase: 'Details unchanged for over a year' },
+  dead:      { label: 'unchanged 2+ years', phrase: 'Details unchanged for over 2 years' },
   broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
 };
 export function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
 // The card's sentence. `dead` says how long, from the threshold that applies to this space.
 export function statusPhrase(kind, s, thresholds) {
-  if (kind === 'dead') return `No updates in ${silentFor(s, thresholds)}`;
+  if (kind === 'dead') return `Details unchanged for ${silentFor(s, thresholds)}`;
   return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
 }
 
@@ -71,6 +72,22 @@ export function leftDirectoryPhrase(iso, locale) {
   const d = new Date(iso);
   if (isNaN(d)) return 'No longer in the SpaceAPI directory.';
   return 'No longer in the SpaceAPI directory since ' + d.toLocaleDateString(locale || undefined, { dateStyle: 'medium' }) + '; it may have closed.';
+}
+
+// The two dates a card shows, and the only ones:
+//   "File modified on …"  when the space's own file last changed, as its server says (source_modified_at);
+//   "Checked on …"        when the map last managed to read it (observed_at).
+// Many servers give no modification date: the first line is then left out. updated_at is no stand-in: it is
+// when the map first read the file or noticed a change, so it would date a years-old file to last month.
+export function cardDates(s, locale) {
+  const lines = [];
+  const add = (label, iso, style) => {
+    const d = new Date(iso || NaN);
+    if (!isNaN(d)) lines.push(`${label} ${d.toLocaleString(locale || undefined, style)}`);
+  };
+  add('File modified on', s && s.source_modified_at, { dateStyle: 'medium' });
+  add('Checked on', s && s.observed_at, { dateStyle: 'medium', timeStyle: 'short' });
+  return lines;
 }
 
 export const COUNTRY_LABELS = {

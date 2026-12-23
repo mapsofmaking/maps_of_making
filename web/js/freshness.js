@@ -49,8 +49,8 @@ export function computeAxisA(s, thresholds, now = Date.now()) {
   return 'fresh';
 }
 
-// Returns updated_at as epoch ms, or null. Single anchor for Axis B and the
-// status-bar "updated X ago" line. updated_at is set by the pipeline at first
+// Returns updated_at as epoch ms, or null. The anchor for Axis B,
+// never shown as a date (labels.js cardDates). updated_at is set by the pipeline at first
 // fetch (backfill) or on content change — both paths produce reliable ISO timestamps
 // (an epoch in seconds is read too).
 // last_open_change (state.lastchange) is intentionally excluded: spaces self-report
@@ -119,16 +119,4 @@ export function silentFor(s, thresholds) {
   if (days >= 730) return `over ${Math.floor(days / 365)} years`;
   if (days >= 365) return 'over a year';
   return 'a long time';
-}
-
-// "5m", "3h", "12d": how long ago, for "updated … ago" lines. 'never' with no timestamp.
-export function timeAgo(iso, now = Date.now()) {
-  if (!iso) return 'never';
-  const t = new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime();
-  if (isNaN(t)) return 'unknown';
-  const sec = (now - t) / 1000;
-  if (sec < 60) return `${Math.round(sec)}s`;
-  if (sec < 3600) return `${Math.round(sec / 60)}m`;
-  if (sec < 86400) return `${Math.round(sec / 3600)}h`;
-  return `${Math.round(sec / 86400)}d`;
 }
