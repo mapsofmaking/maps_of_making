@@ -8,6 +8,9 @@ First kind, `claim` (Jason, 2026-12-23): a pod's file asks for the name of a spa
 The space has a live file of its own, so a same name is no proof (#85); rather than only asking for `mom.movedTo` in
 the old file, the map now also queues the request. The proof still works, at once and with no review.
 
+Second kind, `network` (2026-12-23): a file asks to be a network that spaces already name (`fabnet`) and that has no
+record of its own. A yes gives it their whole membership, and there is no old file to prove it with.
+
 The queue is kept general for the next kind that needs it (a list of spaces sent in by a registry): `kind`, a `key`
 that makes one request one row, and a JSON `details` the reviewer reads. Nothing here is on the web: no route lists,
 approves or refuses. The table sits beside the snapshots, in the same file.
@@ -24,6 +27,7 @@ from typing import Any, Optional
 from snapshot_store import _get_db_path, mint_observed_at
 
 CLAIM = "claim"
+NETWORK = "network"
 PENDING, APPROVED, REFUSED = "pending", "approved", "refused"
 # Anyone can ask, so the queue is bounded: past this, a request is refused as before and not kept.
 MAX_PENDING = 200

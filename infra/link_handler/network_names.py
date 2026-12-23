@@ -52,6 +52,11 @@ _NAME_PREDICATES = (
 )
 
 
+def curated_names() -> dict[str, str]:
+    """networks.yaml: slug -> name, for the networks the map knows only by a list."""
+    return yaml.safe_load(NAMES_FILE.read_text(encoding="utf-8")) or {}
+
+
 def spell_out(slug: str) -> str:
     """"solid-mom" -> "Solid Mom"; a short slug is an acronym ("rfb" -> "RFB")."""
     words = [w for w in re.split(r"[-_\s]+", slug) if w]
@@ -149,7 +154,7 @@ def default_cache_path() -> Path:
 class NetworkNames:
     def __init__(self, curated: Optional[dict[str, str]] = None, cache_path: Optional[Path] = None,
                  fetch: Optional[Callable[[str], CollectiveRead]] = None, now: Callable[[], float] = time.time):
-        self.curated = curated if curated is not None else (yaml.safe_load(NAMES_FILE.read_text(encoding="utf-8")) or {})
+        self.curated = curated if curated is not None else curated_names()
         self.cache_path = cache_path or default_cache_path()
         self.fetch = fetch or (lambda root: fetch_collective(root))  # looked up at call time: a test can replace it
         self.now = now
