@@ -18,7 +18,7 @@ import yaml
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Response
 from geopy.geocoders import Nominatim
 from geopy.extra.rate_limiter import RateLimiter
 from geopy.exc import GeocoderServiceError, GeocoderTimedOut, GeocoderUnavailable
@@ -1767,6 +1767,53 @@ async def get_network_members(url: str):
             "asked": asked_to_join(accounts.get(member_id), graph, url.strip(), network_root),
         })
     return {"id": network_id, "members": members}
+
+
+# ── Collectives by name ─────────────────────────────────────────────────────
+#
+# The backoffice's "join a collective" asks it, from another origin: this route alone is readable from any
+# page (public data, no cookies), errors included, or the browser would hide why.
+
+_ANY_ORIGIN = {"Access-Control-Allow-Origin": "*"}
+_MAX_COLLECTIVES = 10
+
+
+def _search_text(text: str) -> str:
+    """Without case or accents: "Réseau" -> "reseau"."""
+    decomposed = unicodedata.normalize("NFKD", text.casefold())
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).strip()
+
+
+@app.get("/api/collectives")
+async def search_collectives(response: Response, q: str = ""):
+    """The networks one can ask to join (`collective` on their feature), by name, part of one, or exact id."""
+    q = q.strip()
+    wanted = _search_text(q)
+    if len(q) < 2 or not wanted:
+        raise HTTPException(status_code=400, detail={"error": "bad_query"}, headers=_ANY_ORIGIN)
+    response.headers.update(_ANY_ORIGIN)
+    found = []
+    for feature in _features_by_id().values():
+        props = feature["properties"]
+        if props.get("kind") != "network" or props.get("test") or not props.get("collective"):
+            continue
+        name = _search_text(props.get("name") or "")
+        if props["id"] == q or name == wanted:
+            rank = 0
+        elif name.startswith(wanted):
+            rank = 1
+        elif f" {wanted}" in name:  # the start of a later word
+            rank = 2
+        elif wanted in name:
+            rank = 3
+        else:
+            continue
+        found.append((rank, name, props))
+    found.sort(key=lambda f: (f[0], f[1], f[2]["id"]))
+    return {"collectives": [
+        {"id": p["id"], "name": p.get("name", ""), "description": p.get("description") or None, "collective": p["collective"]}
+        for _, _, p in found[:_MAX_COLLECTIVES]
+    ]}
 
 
 # ── Geocode proxy (Story 9.3 / AC6) ─────────────────────────────────────────

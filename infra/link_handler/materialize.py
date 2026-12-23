@@ -10,7 +10,7 @@ main.py reads the features from Oxigraph and SQLite; this turns them into what e
   city               placeholders, the country itself and a postcode in front are taken out (clean_city)
   capabilities       the concepts behind a space's own words (capabilities.py); `specialties` stays as written
   provenance, test   listed or registered, and test data (provenance.py)
-  networks           each network's display name and member counts (network_names.py)
+  networks           each network's display name and member counts, and the address to ask to join at (network_names.py)
 
 No I/O of its own except network_names' once-a-day read of a pod's collective.ttl: unit-testable with a few dicts.
 """

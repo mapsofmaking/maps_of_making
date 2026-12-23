@@ -2,7 +2,7 @@
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
 import { lastActivity, silentFor, timeAgo } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, leftDirectoryPhrase, ownSpaceLabel } from './labels.js';
+import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, joinHref, JOIN_LABEL, JOIN_NOTE, leftDirectoryPhrase, ownSpaceLabel } from './labels.js';
 import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
 import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
@@ -260,6 +260,17 @@ export function renderDetail() {
     ]));
   }
 
+  // ── Request to join (a network that is also a collective) ──
+  // Above the facts, so a phone's half-height sheet shows it too. A plain link in the same tab, like
+  // "Register this space →". An embed never shows this card: its popup opens the map in a new tab.
+  const join = net ? joinHref(s.collective) : null;
+  if (join) {
+    body.appendChild(el('div', { class: 'sp-section' }, [
+      el('a', { class: 'btn btn-primary', href: join, style: { display: 'inline-block', textDecoration: 'none' } }, [JOIN_LABEL]),
+      el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '8px' } }, [JOIN_NOTE]),
+    ]));
+  }
+
   // ── Quick Facts (non-seeded; a network's always) ──
   if (kind !== 'seeded' || net) {
     const factsKids = [
@@ -364,7 +375,7 @@ export function renderDetail() {
     }
     body.appendChild(el('div', { class: 'sp-section' }, [
       el('div', { class: 'sp-section-label' }, [`Members · ${members.length}`]),
-      members.length ? el('div', { style: { fontSize: '13px', color: 'var(--muted)', margin: '4px 0 8px' } }, ["These spaces say they're part of this network."]) : null,
+      members.length ? el('div', { style: { fontSize: '13px', color: 'var(--muted)', margin: '4px 0 8px' } }, ["These spaces say they're part of this network. The network may not have confirmed them."]) : null,
       members.length ? list
         : el('div', { class: 'sp-fact-empty' }, ['No space on the map says it is part of this network yet. A space shows here once its account asks to join.']),
     ]));
