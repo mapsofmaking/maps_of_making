@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 
-from network_names import NetworkNames, apply_network_names, collective_name, is_slug, spell_out
+import network_names
+from network_names import (
+    CollectiveRead, NetworkNames, apply_network_names, can_be_asked, collective_name, fetch_collective, is_slug, spell_out,
+)
 
 COLLECTIVE = """@prefix sc: <https://w3id.org/solid-collective/vocab#>.
 @prefix foaf: <http://xmlns.com/foaf/0.1/>.
@@ -16,7 +20,17 @@ COLLECTIVE = """@prefix sc: <https://w3id.org/solid-collective/vocab#>.
 """
 
 
-def names(tmp_path, fetch=lambda root: None, clock=None, curated=None):
+POD = "https://m.pod.example/"
+ADDRESS = POD + "collective.ttl"
+JOINABLE = """@prefix sc: <https://w3id.org/solid-collective/vocab#>.
+@prefix foaf: <http://xmlns.com/foaf/0.1/>.
+@prefix ldp: <http://www.w3.org/ns/ldp#>.
+<#m> a sc:Collective, foaf:Group; foaf:name "MaakBib"; sc:roster <collective/members.ttl>; ldp:inbox <inbox/>.
+"""
+MOVED = "@prefix owl: <http://www.w3.org/2002/07/owl#>. <#m> owl:sameAs <collective.ttl#m>."
+
+
+def names(tmp_path, fetch=lambda root: CollectiveRead(), clock=None, curated=None):
     ticks = clock or (lambda: 1000.0)
     return NetworkNames(curated={"vow": "Verbund Offener Werkstätten"} if curated is None else curated,
                         cache_path=tmp_path / "names.json", fetch=fetch, now=ticks)
@@ -35,7 +49,7 @@ def test_slugs_are_spelled_out():
 
 
 def test_name_priority(tmp_path):
-    n = names(tmp_path, fetch=lambda root: "MaakBib" if "maakbib" in root else None)
+    n = names(tmp_path, fetch=lambda root: CollectiveRead("MaakBib" if "maakbib" in root else None))
     assert n.name_of("maakbib", "maakbib", "https://maakbib.pod.example/") == "MaakBib"            # the pod's collective
     assert n.name_of("lab", "Lab Collective", "https://lab.pod.example/") == "Lab Collective"      # its record, a real name
     assert n.name_of("solid-mom", "solid-mom", "https://solid-mom.pod.example/") == "Solid Mom"    # the slug again: spelled out
@@ -48,7 +62,7 @@ def test_a_pod_is_read_once_a_day_and_a_failed_read_retried_after_an_hour(tmp_pa
 
     def fetch(root):
         calls.append(root)
-        return "MaakBib" if len(calls) != 3 else None
+        return CollectiveRead("MaakBib", ADDRESS) if len(calls) != 3 else CollectiveRead(failed=True)
 
     n = names(tmp_path, fetch=fetch, clock=lambda: now[0])
     root = "https://m.pod.example/"
@@ -65,7 +79,7 @@ def test_a_pod_is_read_once_a_day_and_a_failed_read_retried_after_an_hour(tmp_pa
 
 
 def test_the_cache_survives_a_restart_and_a_broken_pod_stops_nothing(tmp_path):
-    n = names(tmp_path, fetch=lambda root: "MaakBib")
+    n = names(tmp_path, fetch=lambda root: CollectiveRead("MaakBib", ADDRESS))
     n.pod_name("m", "https://m.pod.example/")
     n.save()
     assert json.loads((tmp_path / "names.json").read_text())["m"]["name"] == "MaakBib"
@@ -84,7 +98,7 @@ def feature(id_, kind="space", name="", memberships=(), registered=False, uri=No
 
 
 def test_every_network_is_named_and_counted(tmp_path):
-    n = names(tmp_path, fetch=lambda root: "MaakBib")
+    n = names(tmp_path, fetch=lambda root: CollectiveRead("MaakBib", "https://maakbib.pod.example/collective.ttl"))
     network = feature("network_maakbib", "network", "maakbib", uri="urn:mak:network/maakbib")
     features = [
         network,
@@ -98,6 +112,84 @@ def test_every_network_is_named_and_counted(tmp_path):
                                "registered": 1, "listed": 1}
     # the network's own feature carries the display name; the name its file gave is kept
     assert network["properties"]["name"] == "MaakBib" and network["properties"]["file_name"] == "maakbib"
+    assert network["properties"]["collective"] == "https://maakbib.pod.example/collective.ttl"
+
+
+def test_a_network_one_cannot_ask_to_join_has_no_address(tmp_path):
+    n = names(tmp_path, fetch=lambda root: CollectiveRead("MaakBib"))
+    network = feature("network_m", "network", "m", uri="urn:mak:network/m")
+    apply_network_names([network], n, roots={"network_m": POD})
+    assert network["properties"]["name"] == "MaakBib" and "collective" not in network["properties"]
+
+
+def test_what_can_be_asked_to_join():
+    assert can_be_asked(JOINABLE, ADDRESS)
+    assert can_be_asked(JOINABLE.replace("https://w3id.org/solid-collective/vocab#", "https://pod.nicolasdb.eu/hyperscope/vocab#"), ADDRESS)
+    assert not can_be_asked(COLLECTIVE, ADDRESS)                                    # no inbox
+    assert not can_be_asked(JOINABLE.replace(" ldp:inbox <inbox/>", ""), ADDRESS)
+    assert not can_be_asked(JOINABLE.replace("a sc:Collective, foaf:Group;", ""), ADDRESS)
+    assert not can_be_asked(JOINABLE + "<#other> a sc:Collective.", ADDRESS)        # which one?
+    assert not can_be_asked(MOVED, POD + "config.ttl")
+    assert not can_be_asked("not turtle {", ADDRESS)
+
+
+@pytest.fixture
+def pod(monkeypatch):
+    """The pod's files: {file name: (status, text)}, or an exception to raise."""
+    files = {}
+
+    def get(url, **_):
+        answer = files.get(url.rsplit("/", 1)[1], (404, ""))
+        if isinstance(answer, Exception):
+            raise answer
+        return httpx.Response(answer[0], text=answer[1])
+
+    monkeypatch.setattr(network_names.httpx, "get", get)
+    return files
+
+
+@pytest.mark.parametrize("collective, config, expected", [
+    ((200, JOINABLE), (200, MOVED), CollectiveRead("MaakBib", ADDRESS)),
+    ((401, ""), (200, JOINABLE), CollectiveRead("MaakBib", POD + "config.ttl")),
+    ((401, ""), (401, ""), CollectiveRead()),
+    ((401, ""), (200, MOVED), CollectiveRead()),                          # moved to a file that is not public
+    ((200, COLLECTIVE), (404, ""), CollectiveRead("MaakBib")),            # a name, and nowhere to ask
+    ((503, ""), (404, ""), CollectiveRead(failed=True)),
+    (httpx.ConnectError("down"), (200, JOINABLE), CollectiveRead(failed=True)),
+])
+def test_what_a_pod_answers(pod, collective, config, expected):
+    pod.update({"collective.ttl": collective, "config.ttl": config})
+    assert fetch_collective(POD) == expected
+
+
+def test_the_address_stays_through_a_failed_read_and_goes_when_the_file_is_private(tmp_path, pod):
+    now = [1000.0]
+    n = names(tmp_path, fetch=fetch_collective, clock=lambda: now[0])
+    pod["collective.ttl"] = (401, "")
+    assert n.collective("m", POD) is None
+    pod["collective.ttl"] = (200, JOINABLE)
+    assert n.collective("m", POD) is None
+    now[0] += 3601                                                        # went public: seen within the hour
+    assert n.collective("m", POD) == ADDRESS
+    pod["collective.ttl"] = (503, "")
+    now[0] += 24 * 3600 + 1
+    assert n.collective("m", POD) == ADDRESS and n.cache["m"]["failed"]
+    pod["collective.ttl"] = (403, "")
+    now[0] += 3601
+    assert n.collective("m", POD) is None and n.pod_name("m", POD) == "MaakBib"
+
+
+def test_another_pod_does_not_inherit_the_address(tmp_path):
+    names_of = {POD: CollectiveRead("MaakBib", ADDRESS)}
+    n = names(tmp_path, fetch=lambda root: names_of.get(root, CollectiveRead(failed=True)))
+    assert n.collective("m", POD) == ADDRESS
+    assert n.collective("m", "https://elsewhere.example/") is None
+
+
+def test_a_cache_entry_from_before_the_address_is_read_again_at_once(tmp_path):
+    (tmp_path / "names.json").write_text(json.dumps({"m": {"root": POD, "name": "MaakBib", "at": 999.0, "failed": False}}))
+    n = names(tmp_path, fetch=lambda root: CollectiveRead("MaakBib", ADDRESS))
+    assert n.collective("m", POD) == ADDRESS
 
 
 def test_the_names_in_networks_yaml_are_the_networks_own():

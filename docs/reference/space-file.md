@@ -213,6 +213,20 @@ names this network (below), false when only the space's file does. 404 `not_a_ne
 address isn't a registered network; a network the map hasn't redrawn yet has
 no members.
 
+**Asking to join.** A network's feature has `collective`, the address of its
+public collective description (`collective.ttl` at its pod's root, else
+`config.ttl`), when that file describes one collective with a name, a roster and
+an `ldp:inbox` to ask at. Absent otherwise. It is read with the network's name
+(`infra/link_handler/network_names.py`), once a day, every hour while there is
+none; a failed read keeps the last one, a file no longer public drops it.
+
+`GET /api/collectives?q=<text>` finds those networks by name or part of one
+(case and accents ignored), or by exact id (`network_vulca`):
+`{collectives: [{id, name, description, collective}]}`, best match first, at most
+10, `description` null when there is none; test entries are left out. Under 2
+characters: 400 `bad_query`. Any origin may read it, errors included (the
+backoffice's search does).
+
 **Moving a network registered before M1.** A record found by its address (or a
 claimed seed) under the other kind's prefix moves: a network in
 `urn:mak:space/<slug>` is written to `urn:mak:network/<slug>` and the old

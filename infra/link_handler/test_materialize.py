@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import main
+from network_names import CollectiveRead
 from snapshot_store import write_account
 
 MOM = "https://mapsofmaking.org/ns/mom#"
@@ -54,7 +55,7 @@ def stack(httpserver, tmp_path, monkeypatch):
     # Two pods hold an account: a space's and the network's, whose collective.ttl says its name.
     write_account("openfab", "https://openfab.pod.mapsofmaking.org/", None, [])
     write_account("network_maakbib", "https://maakbib.pod.mapsofmaking.org/", None, [])
-    monkeypatch.setattr("network_names.fetch_collective_name", lambda root: "MaakBib" if "maakbib" in root else None)
+    monkeypatch.setattr("network_names.fetch_collective", lambda root: CollectiveRead("MaakBib", root + "collective.ttl"))
     return web, tmp_path / "tasks"
 
 
@@ -97,6 +98,9 @@ async def test_the_map_is_given_clean_data(stack):
     assert full["networks"]["vow"]["name"] == "Verbund Offener Werkstätten" and full["networks"]["vow"]["listed"] == 1
     assert full["networks"]["maakbib"]["name"] == "MaakBib" and p["network_maakbib"]["name"] == "MaakBib"  # its collective.ttl
     assert p["network_maakbib"]["file_name"] == "maakbib"
+    # and where to ask to join it: the map's button reads the index
+    index = by_id(json.loads((web / "spaces.index.json").read_text()))
+    assert index["network_maakbib"]["collective"] == "https://maakbib.pod.mapsofmaking.org/collective.ttl"
 
 
 @pytest.mark.asyncio
