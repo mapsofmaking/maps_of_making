@@ -56,7 +56,8 @@ From `updated_at` **age in days**. Answers *how long since the content actually 
 | `aging` | age ≥ `aging_days_threshold` |
 | `confirmed` | fresher than aging |
 
-Default thresholds: aging 30 d · zombie 90 d · dead 180 d. Null `updated_at` → `dead`
+Default thresholds (`infra/link_handler/config.yaml`): aging 180 d · zombie 365 d · dead 730 d.
+The map calls them "unchanged 6+ months", "unchanged 1+ year" and "unchanged 2+ years". Null `updated_at` → `dead`
 (per AC: do **not** crash, do **not** silently render `confirmed`).
 
 ### Axis C — operational liveness (open/close) · `computeAxisC` (`app.js:581`)
@@ -82,9 +83,9 @@ trust a claim from a source we can't reach.
 
 | Marker | Glyph | Shape | Means |
 |---|---|---|---|
-| `dead` | 🪦 | emoji only | content silent past dead threshold |
-| `zombie` | 🧟 | emoji only | content silent past zombie threshold |
-| `aging` | ⚠️ | emoji only | content going stale |
+| `dead` | 🪦 | emoji only | details unchanged for 2 years or more |
+| `zombie` | 🧟 | emoji only | details unchanged for 1 year or more |
+| `aging` | ⚠️ | emoji only | details unchanged for 6 months or more |
 | `broken` | ❌ | red circle + X| endpoint unreachable / stale beyond broken |
 | `open` | 🟢 | bright green circle + pulse ring | reachable, fresh, declared open |
 | `shut` | 🟢 | deep green circle | reachable, fresh, declared closed-right-now |

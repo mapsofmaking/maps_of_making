@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KINDS, STATUS_WORDS, statusLabel, statusPhrase, badgeClass, countryLabel, areaLabel, cardDates } from '../js/labels.js';
+import { FALLBACK_THRESHOLDS } from '../js/freshness.js';
 
 test('every state has one label and one phrase', () => {
   for (const k of KINDS) {
@@ -20,8 +21,8 @@ test('the words do not claim more than the data knows', () => {
 });
 
 test('a silent space says how long, from its thresholds', () => {
-  assert.equal(statusPhrase('dead', {}, { operational_state: { dead_days_threshold: 730 } }), 'No updates in over 2 years');
-  assert.equal(statusPhrase('dead', {}, { operational_state: { dead_days_threshold: 365 } }), 'No updates in over a year');
+  assert.equal(statusPhrase('dead', {}, { operational_state: { dead_days_threshold: 730 } }), 'Details unchanged for over 2 years');
+  assert.equal(statusPhrase('dead', {}, { operational_state: { dead_days_threshold: 365 } }), 'Details unchanged for over a year');
 });
 
 test('an unknown state shows as itself', () => {
@@ -55,4 +56,10 @@ test('cardDates: when the file changed and when the map read it, nothing else', 
   assert.deepEqual(cardDates({ ...s, source_modified_at: null }, 'en-GB'), [lines[1]]);
   assert.deepEqual(cardDates({ observed_at: 'garbage' }), []);
   assert.deepEqual(cardDates(null), []);
+});
+
+test('the unchanged labels name the delays the thresholds set', () => {
+  const { aging_days_threshold: a, zombie_days_threshold: z, dead_days_threshold: d } = FALLBACK_THRESHOLDS.operational_state;
+  assert.deepEqual([a, z, d], [180, 365, 730]);
+  assert.deepEqual(['aging', 'zombie', 'dead'].map(statusLabel), ['unchanged 6+ months', 'unchanged 1+ year', 'unchanged 2+ years']);
 });

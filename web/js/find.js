@@ -352,7 +352,7 @@ function renderList() {
   } else {
     const here = places.filter(inViewTest());
     // Zoomed out to a continent or the world, "nearest the centre" means nothing (the middle of
-    // Africa): the most active come first (open now, claimed, going quiet…), nearest among equals.
+    // Africa): the most active come first (open now, claimed, unchanged for months…), nearest among equals.
     const wide = !map || map.getZoom() < WIDE_ZOOM;
     ui.rows = wide ? orderLively(here, distance) : orderResults(here, { distance });
     const how = wide ? 'most active first' : 'nearest first';

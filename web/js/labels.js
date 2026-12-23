@@ -7,22 +7,23 @@ export const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 
 
 // The one table of status words. `label` is the short form (chips, list, badges, legend),
 // `phrase` the sentence on a card's status bar. Each state has one name everywhere.
-// `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
-// the data cannot say a space closed, so the words do not either.
+// `aging`, `zombie` and `dead` only mean that the details have not changed for a long time (6 months, 1 year and 2 years,
+// config.yaml's operational_state): the data cannot say a space closed or went quiet, so the words do not either
+// (Jason, 2026-12-23). The labels name the default delays: change them with the thresholds (labels.test.js checks).
 export const STATUS_WORDS = {
   seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
   confirmed: { label: 'claimed',     phrase: 'Claimed' },
   open:      { label: 'open now',    phrase: 'Reports open now' },
   shut:      { label: 'closed now',  phrase: 'Reports closed now' },
-  aging:     { label: 'going quiet', phrase: 'Going quiet' },
-  zombie:    { label: 'quiet',       phrase: 'No updates in months' },
-  dead:      { label: 'silent',      phrase: 'No updates in years' },
+  aging:     { label: 'unchanged 6+ months', phrase: 'Details unchanged for over 6 months' },
+  zombie:    { label: 'unchanged 1+ year', phrase: 'Details unchanged for over a year' },
+  dead:      { label: 'unchanged 2+ years', phrase: 'Details unchanged for over 2 years' },
   broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
 };
 export function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
 // The card's sentence. `dead` says how long, from the threshold that applies to this space.
 export function statusPhrase(kind, s, thresholds) {
-  if (kind === 'dead') return `No updates in ${silentFor(s, thresholds)}`;
+  if (kind === 'dead') return `Details unchanged for ${silentFor(s, thresholds)}`;
   return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
 }
 

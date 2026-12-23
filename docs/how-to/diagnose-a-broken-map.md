@@ -82,7 +82,7 @@ make cb-seeded         # no endpointUrl yet — alias of c-reset (clean slate, n
 make cb-confirmed      # endpointUrl + fresh content, open/close opted-out
 # reload map → confirmed marker, no open/closed pill
 
-make cb-aging          # backdates updatedAt 45 days → "Going quiet"
+make cb-aging          # backdates updatedAt 45 days → "unchanged 6+ months"
 make cb-zombie         # backdates 120 days → zombie
 make cb-dead           # backdates 365 days → dead
 make cb-closed         # operator-declared closure (terminal-by-declaration)

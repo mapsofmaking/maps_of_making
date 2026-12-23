@@ -401,7 +401,7 @@ export function renderDetail() {
 
   // ── What your data unlocks / state banners ──
   // A network has none of the space's ladder (pin → card → SpaceAPI): no unclaimed banner, no Level up.
-  // Its endpoint's health (broken, going quiet) is said as a space's is.
+  // Its endpoint's health (broken, unchanged for months) is said as a space's is.
   {
     if (kind === 'seeded' && !net && !listed) {
       const bannerDiv = el('div', { class: 'sp-section', style: { cursor: 'pointer' } }, [
@@ -419,17 +419,17 @@ export function renderDetail() {
     } else if (kind === 'aging') {
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['Going quiet — no changes in a while. Data may be slightly stale.']),
+        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ["This space's details have not changed for over 6 months. Some may be out of date."]),
       ]));
     } else if (kind === 'zombie') {
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, ['No changes to this listing in months — information may be outdated.']),
+        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, ["This space's details have not changed for over a year. They may be out of date."]),
       ]));
     } else if (kind === 'dead') {
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Space status']),
-        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`This listing has had no updates in ${silentFor(s, state.thresholds)}. The space may have moved or closed: check its website before you visit.`]),
+        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`This space's details have not changed for ${silentFor(s, state.thresholds)}. The space may have moved or closed: check its website before you visit.`]),
       ]));
     }
 

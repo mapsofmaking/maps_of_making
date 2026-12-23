@@ -6,7 +6,7 @@
 //              wins over everything but staleness, so a claimed space that is open shows here, not
 //              under Claimed, and a listed SpaceAPI space that reports open does too.
 //   seeded     Unclaimed: on the map from someone else's list, no live data of its own.
-//   confirmed  Claimed: every other marker (claimed, closed now, going quiet, quiet, silent, unreachable).
+//   confirmed  Claimed: every other marker (claimed, closed now, unchanged for 6 months to 2 years, unreachable).
 // The filter is Find's own `statuses` set, so the Find count, the tokens, presets and embeds
 // (?status=…) all follow it. An empty set means every state, as everywhere else.
 import { KINDS } from './labels.js';
