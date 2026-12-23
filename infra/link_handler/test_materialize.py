@@ -87,8 +87,8 @@ async def test_the_map_is_given_clean_data(stack):
     assert p["openfab"]["provenance"] == {"registered": True, "via": "pod", "listed_by": []}   # the accounts table says so
     assert p["fnord"]["provenance"] == {"registered": True, "via": "url", "listed_by": []}
 
-    # test data is flagged, not removed
-    assert p["mother-sands"]["test"] is True and "test" not in p["ghent-lab"]
+    # the canary shows like a space (test data is flagged: test_provenance.py)
+    assert "test" not in p["mother-sands"] and "test" not in p["ghent-lab"]
 
     # a space that left the SpaceAPI directory is still there, with the date
     assert p["gone"]["directory_left_at"] == "2026-12-01T04:30:00Z" and "directory_left_at" not in p["ghent-lab"]

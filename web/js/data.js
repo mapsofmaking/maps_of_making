@@ -119,7 +119,7 @@ export function noteDataSource(res, json) {
 // logged loud and falls back to FALLBACK_THRESHOLDS so we never silently render
 // everything as `confirmed`.
 export function ingestGeoJSON(json) {
-  // Test entries (CANARY, the Mother Sands...) are not for the public: ?dev=1 or localStorage mom.dev=1 shows them.
+  // Test entries (test-mom-orga...; not the canaries) are not for the public: ?dev=1 or localStorage mom.dev=1 shows them.
   let storage = null;
   try { storage = window.localStorage; } catch (e) { /* storage denied */ }
   const features = visibleFeatures(json.features || [], devModeFrom(window.location.search, storage));

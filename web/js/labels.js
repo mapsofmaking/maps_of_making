@@ -93,3 +93,11 @@ export function areaLabel(area) {
   }
   return AREA_NAMES[code] || code;
 }
+
+// The two spaces Maps of Making runs itself, on the public map: their card says so first, so nobody
+// takes them for a workshop to visit. Any other space: null.
+const OWN_SPACES = {
+  'mother-sands': { title: 'Test space', text: "Mother Sands is the map's canary: we break it on purpose to check that the map notices. Not a real workshop." },
+  'mother-sand': { title: 'Demo space', text: 'Mother Sand is run by Maps of Making, to show and try the tools. Not a workshop you can visit.' },
+};
+export function ownSpaceLabel(id) { return Object.hasOwn(OWN_SPACES, id) ? OWN_SPACES[id] : null; }

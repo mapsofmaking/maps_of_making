@@ -16,9 +16,13 @@ not yet registered", with the invitation to register), so each feature carries:
 It is read from `mom:source` (what the seeders and the register endpoint write), which is already in the graph:
 nothing to migrate, and the answer cannot drift from the data.
 
-Test entries. CANARY, the Mother Sands, test-mom-orga and the like are on the same map as the real spaces.
-They carry `test: true` and the map hides them by default. A rule finds them (source, network, an example.org
-website, a "test" in the id), and config.yaml's test_entries.ids lists the ones no rule can see.
+Test entries. test-mom-orga, donerkebab-test and the like are on the same map as the real spaces.
+They carry `test: true` and the map hides them by default. A rule finds them (an example.org website, a "test" in
+the id), and config.yaml's test_entries.ids lists the ones no rule can see.
+
+The canaries are not test entries: Mother Sands (the canary source) and Mother Sand (in the canary network) are how
+we see on the public map that the pipeline works, so they show, with a label on their card (web/js/labels.js).
+They were hidden from 2026-12-17 to 2026-12-23; a canary nobody sees is useless.
 """
 from __future__ import annotations
 
@@ -83,10 +87,9 @@ def why_test(props: dict, explicit_ids: Iterable[str] = ()) -> Optional[str]:
     bare = ident[len("network_"):] if ident.startswith("network_") else ident
     if ident in set(explicit_ids) or bare in set(explicit_ids):
         return "listed in test_entries"
-    if props.get("source") == CANARY_SOURCE:
-        return "canary source"
-    if CANARY_NETWORK in (props.get("network_memberships") or []):
-        return "member of the canary network"
+    # A canary shows, whatever the rules below say (Mother Sands' website is on example.org).
+    if props.get("source") == CANARY_SOURCE or CANARY_NETWORK in (props.get("network_memberships") or []):
+        return None
     # Only a record someone registered by hand can be a test; a list does not hold them.
     if props.get("source") == SELF_REGISTERED and (
         _TEST_WORD.search(bare) or re.search(r"\(test\)\s*$|^test[-_ ]", str(props.get("name") or ""), re.I)

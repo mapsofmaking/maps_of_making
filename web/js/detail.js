@@ -2,7 +2,7 @@
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
 import { lastActivity, silentFor, timeAgo } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, leftDirectoryPhrase } from './labels.js';
+import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, leftDirectoryPhrase, ownSpaceLabel } from './labels.js';
 import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
 import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
@@ -231,14 +231,15 @@ export function renderDetail() {
     ]),
   ]));
 
-  // ── Synthetic canary label (Mother Sand only) ──
-  if (s.id === 'mother-sands') {
+  // ── Our own spaces say so: the canary and the demo ──
+  const own = ownSpaceLabel(s.id);
+  if (own) {
     const observedAt = s.observed_at || null;
     const ageStr = observedAt ? `Snapshot age: ${timeAgo(observedAt)} ago (observed_at: ${observedAt})` : 'No clean snapshot yet';
     body.appendChild(el('div', { class: 'sp-canary-label', style: { padding: '8px 16px', background: 'var(--rule)', borderRadius: '2px', margin: '8px 0', fontSize: '0.82em', color: 'var(--paper)', lineHeight: '1.4' } }, [
-      el('strong', {}, ['Synthetic reference space']),
-      ' — Mother Sand is MOM\'s diagnostic canary — a reference space we control to test our own data pipeline.',
-      el('div', { style: { marginTop: '4px', fontFamily: 'monospace' } }, [ageStr]),
+      el('strong', {}, [own.title]),
+      ' · ' + own.text,
+      s.id === 'mother-sands' ? el('div', { style: { marginTop: '4px', fontFamily: 'monospace' } }, [ageStr]) : null,
     ]));
   }
 
