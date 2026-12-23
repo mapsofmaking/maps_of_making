@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import sys
 import unicodedata
 from contextlib import asynccontextmanager
@@ -39,9 +40,11 @@ from spaceapi_extract.turtle import safe_iri
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config
+import reviews
 from capabilities import load_vocabulary, write_review
 from materialize import enrich_features
-from network_names import NetworkNames
+from network_names import NetworkNames, curated_names
+from provenance import network_slug
 from outputs import write_documents
 from snapshot_store import mint_observed_at, write_snapshot, read_accounts, read_last_ok_observed_at, read_snapshot
 from source import as_spaceapi, fetch_source, non_public_host, snapshot_parts
@@ -402,6 +405,126 @@ async def _new_graph(oxigraph_endpoint: str, kind: str, slug: str, name: str, ur
 def _move_refusal(error: str, url: str, **extra) -> HTTPException:
     """A refused registration home can turn into one line (#85): `add` is what the old file must hold."""
     return HTTPException(status_code=409, detail={"error": error, "add": {"mom": {"movedTo": url}}, **extra})
+
+
+# A space the SpaceAPI directory listed (scripts/seed_spaceapi.py source_tag): on the map from its own live file,
+# but nobody has registered it.
+_DIRECTORY_SOURCE = "spaceapi-directory"
+
+
+async def _approved_claim(refusal: HTTPException, url: str, name: str, kind: str) -> tuple[str, str]:
+    """A name taken by a space the SpaceAPI directory listed: a person decides (reviews.py, 2026-12-23).
+
+    Returns (the listing's graph, its address) once the request was approved. Otherwise raises the same refusal,
+    with `review` ("pending" or "refused") added: the error stays `name_taken`, so a client that does not know
+    `review` still offers the mom.movedTo proof, which needs nobody's approval. A space that registered itself is
+    never handed over this way: only its owner's old file can move it."""
+    said = refusal.detail if isinstance(refusal.detail, dict) else {}
+    old = said.get("replaces")
+    if said.get("error") != "name_taken" or kind != "space" or not old:
+        raise refusal
+    graph = _KIND_PREFIX["space"] + said["id"]
+    if await _source_in_graph(OXIGRAPH_ENDPOINT, graph) != _DIRECTORY_SOURCE:
+        raise refusal
+    try:
+        status = await asyncio.to_thread(reviews.ask, reviews.CLAIM, f"{said['id']} {url}", {
+            "name": name, "id": said["id"], "listed from": old, "new address": url,
+        })
+    except sqlite3.Error as e:
+        logger.error("[register] review of %s not kept: %s", url, e)
+        raise refusal
+    if status == reviews.APPROVED:
+        logger.info("[register] approved by hand: %s takes over %s (%s)", url, old, graph)
+        return graph, old
+    if status:
+        said["review"] = status
+        logger.info("[register] %s asks for %s: review %s", url, graph, status)
+    raise refusal
+
+
+# A network's IRI as a member names it (urn:mak:network/<slug>), and nothing that could leave it.
+_NAMED_NETWORK = re.compile(r"urn:mak:network/[a-z0-9][a-z0-9-]*", re.I)
+
+
+def _same_name(text: str) -> str:
+    """A name to compare: no case, accent, space or punctuation ("Repair Café" and `repaircafe` are the same)."""
+    return re.sub(r"[\W_]+", "", _search_text(text))
+
+
+async def _named_by_spaces(oxigraph_endpoint: str, name: str) -> Optional[tuple[str, int]]:
+    """The network of this name that spaces already say they belong to, and how many do; or None.
+
+    The map can know a network only by its members' word (`fabnet`: 2,300 spaces, no record of its own). Its slug is
+    not always its name's (_slug("Fab Lab Network") is `fab-lab-network`), so networks.yaml's names count too: else
+    the network would register beside its own members. Fails closed, as _endpoint_in_graph."""
+    sparql = f"""SELECT ?n (COUNT(DISTINCT ?s) AS ?count) WHERE {{
+  GRAPH ?g {{ ?s a <{MOM}Space> ; <{MOM}memberOf> ?n }}
+  FILTER(STRSTARTS(STR(?n), "{_KIND_PREFIX['network']}"))
+}} GROUP BY ?n"""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{oxigraph_endpoint}/query",
+                content=sparql,
+                headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as e:
+        logger.error("[register] lookup of the networks spaces name failed for %r: %s", name, e)
+        raise HTTPException(status_code=503, detail={"error": "triplestore_unavailable"})
+    wanted, curated = _same_name(name), curated_names()
+    found = []
+    for row in resp.json().get("results", {}).get("bindings", []):
+        if "n" not in row or not _NAMED_NETWORK.fullmatch(row["n"]["value"]):
+            continue
+        iri, known = row["n"]["value"], network_slug(row["n"]["value"])
+        if wanted and wanted in (_same_name(known), _same_name(curated.get(known, ""))):
+            found.append((iri, int(row["count"]["value"])))
+    return max(found, key=lambda f: f[1], default=None)
+
+
+async def _approved_network(name: str, url: str) -> Optional[str]:
+    """The graph of a network that spaces already name, once a person said this file is the network's (reviews.py).
+
+    Registering it hands over its whole member list, and a name proves nothing. Until then: 409 `name_taken` with
+    `review`, and no `replaces` or `add`, since there is no old file to prove it with. None: no space names it, or it
+    has its own record already, so it registers (or is refused) as any other."""
+    named = await _named_by_spaces(OXIGRAPH_ENDPOINT, name)
+    if named is None or await _endpoint_in_graph(OXIGRAPH_ENDPOINT, named[0]) is not None:
+        return None
+    graph, members = named
+    detail = {"error": "name_taken", "id": _id_of(graph)}
+    try:
+        status = await asyncio.to_thread(reviews.ask, reviews.NETWORK, f"{detail['id']} {url}", {
+            "name": name, "id": detail["id"], "spaces that name it": members, "new address": url,
+        })
+    except sqlite3.Error as e:
+        logger.error("[register] review of %s not kept: %s", url, e)
+        status = None
+    if status == reviews.APPROVED:
+        logger.info("[register] approved by hand: %s is %s, named by %d spaces", url, graph, members)
+        return graph
+    if status:
+        detail["review"] = status
+    logger.info("[register] %s asks to be %s: review %s", url, graph, status)
+    raise HTTPException(status_code=409, detail=detail)
+
+
+async def _source_in_graph(oxigraph_endpoint: str, graph_uri: str) -> Optional[str]:
+    """The mom:source of a record, or None. Fails closed, as _endpoint_in_graph."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{oxigraph_endpoint}/query",
+                content=f"SELECT ?s WHERE {{ GRAPH <{graph_uri}> {{ ?x <{MOM}source> ?s }} }} LIMIT 1",
+                headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as e:
+        logger.error("[register] source lookup failed for %s: %s", graph_uri, e)
+        raise HTTPException(status_code=503, detail={"error": "triplestore_unavailable"})
+    rows = resp.json().get("results", {}).get("bindings", [])
+    return rows[0]["s"]["value"] if rows else None
 
 
 async def _refuse_if_taken(oxigraph_endpoint: str, graph_uri: str, url: str) -> None:
@@ -1453,9 +1576,14 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
             # #85: a name (a slug) is no longer enough to replace a record registered from elsewhere; the
             # same name in the same place is refused, in another place it gets its own id (2026-11-21).
             city, country_code = _place_of(source, data)
-            graph_uri = space_uri = await _new_graph(
-                OXIGRAPH_ENDPOINT, kind, slug, name, req.url, lat, lon, city, country_code
-            )
+            known = await _approved_network(name, req.url) if kind == "network" else None
+            try:
+                graph_uri = space_uri = known or await _new_graph(
+                    OXIGRAPH_ENDPOINT, kind, slug, name, req.url, lat, lon, city, country_code
+                )
+            except HTTPException as refusal:
+                graph_uri, moved_endpoint = await _approved_claim(refusal, req.url, name, kind)
+                space_uri = graph_uri
 
     # The record found sits under the other kind's prefix: a network registered before M1
     # (urn:mak:space/<slug>), or a file that changed kind. It moves to its own prefix, under its
