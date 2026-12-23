@@ -1,19 +1,19 @@
 // node --test: which space a tap means (web/js/tap.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TOUCH_REACH, tapReach, nearestTo } from '../js/tap.js';
+import { TOUCH_REACH, MOUSE_REACH, tapReach, nearestTo } from '../js/tap.js';
 
 const at = (c) => c.p;
 
-test('only a touch gets the wider reach', () => {
+test('a touch gets the wider reach, a mouse or a pen the small one', () => {
   assert.equal(tapReach('touch', false), TOUCH_REACH);
-  assert.equal(tapReach('mouse', true), 0);
-  assert.equal(tapReach('pen', true), 0);
+  assert.equal(tapReach('mouse', true), MOUSE_REACH);
+  assert.equal(tapReach('pen', true), MOUSE_REACH);
 });
 
 test('without a pointer type, the device decides', () => {
   assert.equal(tapReach(undefined, true), TOUCH_REACH);
-  assert.equal(tapReach('', false), 0);
+  assert.equal(tapReach('', false), MOUSE_REACH);
 });
 
 test('the nearest space wins, not the first', () => {
