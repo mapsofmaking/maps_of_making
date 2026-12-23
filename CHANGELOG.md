@@ -3,6 +3,26 @@
 What changed for the people who use the map, newest first. Versions follow the badge next to the
 logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
 
+## 0.4.0 — 2026-12-23
+
+### Added
+- **The legend filters the map** (#135): Unclaimed, Claimed and Open now switch on and off. The
+  count, Find's filters, presets and `?status=` embeds follow.
+- **Near me** shows a "you are here" dot, and says why when it cannot find you (location off, not
+  found, too slow).
+
+### Changed
+- The map looks down more directly: one tilt of 8 degrees for every view (it was 20 to 22).
+- "Register this space" on a card goes to home.mapsofmaking.org (the link carries the
+  space's id) instead of opening the Add your space drawer.
+- A space listed by SpaceAPI says "Listed by SpaceAPI" and is offered a Solid pod, instead of
+  "not yet registered".
+
+### Fixed
+- Phones: a finger tap selects the nearest space within 20 px (#136). It used to count only when
+  it landed exactly on the dot. A mouse still has to be on the dot.
+- Near me no longer stays on "Locating…" when the browser's prompt goes unanswered.
+
 ## 0.3.1 — 2026-12-17
 
 ### Fixed
