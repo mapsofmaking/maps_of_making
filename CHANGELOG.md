@@ -13,8 +13,8 @@ logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
 
 ### Changed
 - The map looks down more directly: one tilt of 8 degrees for every view (it was 20 to 22).
-- "Register this space" on a card goes to home.mapsofmaking.org with the space already chosen,
-  instead of opening the Add your space drawer.
+- "Register this space" on a card goes to home.mapsofmaking.org (the link carries the
+  space's id) instead of opening the Add your space drawer.
 - A space listed by SpaceAPI says "Listed by SpaceAPI" and is offered a Solid pod, instead of
   "not yet registered".
 
