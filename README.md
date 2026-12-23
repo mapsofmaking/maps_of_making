@@ -92,13 +92,15 @@ This isn't proprietary. It's infrastructure you can understand, audit, and fork.
 
 Early pilot networks (RFF, VOW) are rolling out workshops now. If you're outside those
 networks and want to join, [reach out](mailto:nicolas.de.barquin@gmail.com) — or jump
-straight to the [tutorial](docs/tutorial/01-publish-your-first-space.md) or the
-[how-to guide](docs/how-to/register-your-space.md).
+straight to [home.mapsofmaking.org](https://home.mapsofmaking.org/)
+([how it works](docs/how-to/register-your-space.md)).
 
 The setup is simple:
-1. Publish a structured file at a URL you control
-2. Tell us the URL
-3. Your space appears on the map — and stays fresh when you update the file
+1. Describe your space on Home
+2. Home writes your space's file, in storage your space owns, and gives its address to the map
+3. Your space appears on the map — and stays fresh when you change the file
+
+Rather host the file yourself? Follow the [tutorial](docs/tutorial/01-publish-your-first-space.md).
 
 ---
 
