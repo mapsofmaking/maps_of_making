@@ -7,7 +7,7 @@ import { setDrawer } from './drawers.js';
 import { updateCounts } from './find.js';
 import { selectSpace } from './detail.js';
 import { showEmbedPopup } from './embed.js';
-import { overviewCamera, landingCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart } from './globe.js';
+import { overviewCamera, landingCamera, GLOBE_MIN_ZOOM, shouldDescend, descentStart, CAMERA_PITCH } from './globe.js';
 
 // ───────────────────────────── map
 // Dev: OpenFreeMap (CORS-enabled, no key). Production: swap TILES_URL to self-hosted PMTiles on VPS.
@@ -117,7 +117,7 @@ export function initMap() {
   // Compute initial camera before constructing the map — one position, no correction later.
   let initCamera;
   if (hasViewport) {
-    initCamera = { center: [qlon, qlat], zoom: 13 };
+    initCamera = { center: [qlon, qlat], zoom: 13, pitch: CAMERA_PITCH };
   } else {
     // Low orbit over Europe, the planet's curve at the edge; zooming out shows the whole globe.
     initCamera = landingCamera(window.innerWidth, window.innerHeight);

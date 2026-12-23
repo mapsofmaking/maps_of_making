@@ -35,14 +35,26 @@ export const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' }
 
 // "Listed by VOW, not yet registered": who put a space on the map when the space did not register itself.
 // `names` are display names ("FabNet", "VOW"); with none the sentence still says what is true.
-export function listedByPhrase(names) {
+// `slugs` are the same lists as provenance gives them (listed_by). A space the SpaceAPI directory lists
+// already keeps its details live through its own SpaceAPI file, so "not yet registered" would be wrong:
+// for it the card says who listed it and offers a Solid pod instead.
+export const SPACEAPI_SLUG = 'spaceapi';
+export function listedViaSpaceApi(slugs) { return (slugs || []).includes(SPACEAPI_SLUG); }
+export function listedByPhrase(names, slugs) {
   const list = (names || []).filter(Boolean);
-  if (!list.length) return 'Listed, not yet registered';
+  const suffix = listedViaSpaceApi(slugs) ? '' : ', not yet registered';
+  if (!list.length) return suffix ? 'Listed' + suffix : 'Listed';
   const who = list.length === 1 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
-  return `Listed by ${who}, not yet registered`;
+  return `Listed by ${who}${suffix}`;
 }
 // The invitation under it.
 export const REGISTER_INVITE = 'Is this your space? Register it to keep its details live on the map.';
+export const REGISTER_INVITE_SPACEAPI = 'Register this space with a Solid pod.';
+export function registerInvite(slugs) { return listedViaSpaceApi(slugs) ? REGISTER_INVITE_SPACEAPI : REGISTER_INVITE; }
+// Where "Register this space →" goes: home's onboarding, in the same tab, with the space's id so home
+// can prefill its form.
+export const HOME_URL = 'https://home.mapsofmaking.org/';
+export function registerHref(id) { return id ? HOME_URL + '?space=' + encodeURIComponent(id) : HOME_URL; }
 // A seeded space the SpaceAPI directory no longer lists (directory_left_at, an ISO date).
 export function leftDirectoryPhrase(iso, locale) {
   const d = new Date(iso);

@@ -24,6 +24,7 @@ import { showDetail, selectSpace } from './detail.js';
 import { renderPresetPreview } from './embed.js';
 import { textQuery, searchScorer, orderResults, km, FILTER_GROUPS } from './filter.js';
 import { fold } from './fuzzy.js';
+import { legendRowOn, toggleLegendRow } from './legend.js';
 import { allConcepts, conceptLabel, capabilitiesOf, searchCapabilities, setConcepts } from './capabilities.js';
 import { buildPlaces, placeIndex, searchPlaces, countryName } from './places.js';
 import { capabilityIcon, uiIcon } from './icons.js';
@@ -92,6 +93,7 @@ const TYPE_WORD = { country: 'Country', city: 'City', network: 'Network', status
 export function updateCounts(visible = filteredSpaces()) {
   if (IS_EMBED) return; // all targets are hidden chrome in embed mode
   ui.visible = visible;
+  syncLegend();
   const places = visible.filter((s) => !isNetwork(s)).length;
   const total = state.spaces.filter((s) => !isNetwork(s)).length;
   $('#results-count').textContent = fmt(places);
@@ -104,6 +106,28 @@ export function updateCounts(visible = filteredSpaces()) {
     renderList();
   }
   renderPresetPreview();
+}
+
+// ───────────────────────────── the legend: a filter by activity (js/legend.js)
+// Its rows write Find's statuses, so the count, the tokens, presets and embeds follow them; a status
+// chosen in Find or by ?status= shows on the legend too (syncLegend runs with every count).
+function syncLegend() {
+  for (const b of document.querySelectorAll('.legend [data-legend-row]')) {
+    const on = legendRowOn(state.filters.statuses, b.dataset.legendRow);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = on ? 'Hide these on the map' : 'Show these on the map';
+  }
+}
+export function wireLegend() {
+  for (const b of document.querySelectorAll('.legend [data-legend-row]')) {
+    b.addEventListener('click', () => {
+      const next = toggleLegendRow(state.filters.statuses, b.dataset.legendRow);
+      state.filters.statuses.clear();
+      for (const k of next) state.filters.statuses.add(k);
+      afterFilterChange({ fit: false });
+    });
+  }
+  syncLegend();
 }
 
 // The tokens, favourites and suggestions again (a filter changed outside Find: a preset, a
