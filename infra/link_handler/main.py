@@ -1628,6 +1628,7 @@ def _features_by_id() -> dict:
         _pin_cache["by_id"] = {
             f["properties"]["id"]: f for f in data.get("features", []) if f.get("properties", {}).get("id")
         }
+        _pin_cache["networks"] = data.get("networks") or {}
         _pin_cache["mtime"] = mtime
     return _pin_cache["by_id"]
 
@@ -1814,6 +1815,34 @@ async def search_collectives(response: Response, q: str = ""):
         {"id": p["id"], "name": p.get("name", ""), "description": p.get("description") or None, "collective": p["collective"]}
         for _, _, p in found[:_MAX_COLLECTIVES]
     ]}
+
+
+# In a space's memberships, and not a network one says to belong to: the SpaceAPI directory, and the map's own test.
+_NOT_OFFERED = {"spaceapi", "canary"}
+
+
+@app.get("/api/networks")
+async def list_networks():
+    """Every network the map knows, by name: home offers them to a space that says which it belongs to.
+
+    `has_file`: the network has its own record, at `endpoint_url`, so a space asks it to join. Otherwise the map
+    knows it only because spaces name it, and a space names it too, in its own file (`mom:memberOf <iri>`). Test
+    networks are left out, and so is one that only test spaces name."""
+    features = _features_by_id()  # reads the file when it changed, and the registry with it
+    if not features:
+        return {"networks": []}
+    records = {p["uri"]: p for p in (f["properties"] for f in features.values()) if p.get("kind") == "network"}
+    named = {m for f in features.values() if not f["properties"].get("test")
+             for m in f["properties"].get("network_memberships") or []}
+    found = []
+    for slug, network in _pin_cache["networks"].items():
+        iri = network["iri"]
+        record = records.get(iri)
+        if slug in _NOT_OFFERED or (record.get("test") if record else iri not in named):
+            continue
+        found.append({"slug": slug, "iri": iri, "name": network["name"], "has_file": record is not None,
+                      "endpoint_url": (record.get("endpoint_url") or None) if record else None})
+    return {"networks": sorted(found, key=lambda n: (_search_text(n["name"]), n["slug"]))}
 
 
 # ── Geocode proxy (Story 9.3 / AC6) ─────────────────────────────────────────
