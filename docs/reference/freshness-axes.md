@@ -18,6 +18,12 @@
 | `open_now` | `state.open` in the payload | Axis C |
 | `last_fetch_status` | fetch outcome (`unreachable` / http) | Axis A |
 
+**The card shows two dates**, neither of them `updated_at`: "File modified on"
+(`source_modified_at`, the file's `Last-Modified` header) and "Checked on"
+(`observed_at`). `updated_at` is when the map first read the file or noticed a
+change, so it feeds Axis B only. A server that sends no `Last-Modified` leaves the
+first line out.
+
 **Thresholds** are not hardcoded — they ride in the file-level `thresholds` block of
 `spaces.geojson` (`ingestGeoJSON`, `app.js:108`). A per-feature `thresholds_override`
 beats the global block (canary demo compresses the walk to seconds, `app.js:565`). If

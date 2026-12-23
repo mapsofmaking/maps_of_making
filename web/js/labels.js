@@ -62,6 +62,22 @@ export function leftDirectoryPhrase(iso, locale) {
   return 'No longer in the SpaceAPI directory since ' + d.toLocaleDateString(locale || undefined, { dateStyle: 'medium' }) + '; it may have closed.';
 }
 
+// The two dates a card shows, and the only ones:
+//   "File modified on …"  when the space's own file last changed, as its server says (source_modified_at);
+//   "Checked on …"        when the map last managed to read it (observed_at).
+// Many servers give no modification date: the first line is then left out. updated_at is no stand-in: it is
+// when the map first read the file or noticed a change, so it would date a years-old file to last month.
+export function cardDates(s, locale) {
+  const lines = [];
+  const add = (label, iso, style) => {
+    const d = new Date(iso || NaN);
+    if (!isNaN(d)) lines.push(`${label} ${d.toLocaleString(locale || undefined, style)}`);
+  };
+  add('File modified on', s && s.source_modified_at, { dateStyle: 'medium' });
+  add('Checked on', s && s.observed_at, { dateStyle: 'medium', timeStyle: 'short' });
+  return lines;
+}
+
 export const COUNTRY_LABELS = {
   FR: '🇫🇷 France', DE: '🇩🇪 Germany', BE: '🇧🇪 Belgium', NL: '🇳🇱 Netherlands',
   CH: '🇨🇭 Switzerland', AT: '🇦🇹 Austria', LU: '🇱🇺 Luxembourg',

@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 import main
-from snapshot_store import write_account
+from pipeline_helpers import source_modified_at
+from snapshot_store import write_account, write_snapshot
 
 MOM = "https://mapsofmaking.org/ns/mom#"
 
@@ -113,3 +114,32 @@ async def test_index_detail_and_the_whole_file_agree_and_are_precompressed(stack
             assert (web / (name + suffix)).stat().st_size > 0
         assert json.loads(gzip.decompress((web / (name + ".gz")).read_bytes())) == json.loads((web / name).read_text())
     assert not [p for p in Path(web).iterdir() if p.suffix == ".tmp"]
+
+
+@pytest.mark.asyncio
+async def test_the_card_is_told_when_the_file_changed(stack):
+    """source_modified_at is the server's Last-Modified, not mom:updatedAt (when the map first read the file)."""
+    web, _ = stack
+    write_snapshot("openfab", "2026-12-23T10:00:00Z", {"space": "OpenFab"}, last_modified="Thu, 11 Jun 2026 00:08:43 GMT")
+    write_snapshot("fnord", "2026-12-23T10:00:00Z", {"space": "Fnord"})
+    await main._rematerialize_geojson_locked()
+    p = by_id(json.loads((web / "spaces.geojson").read_text()))
+    assert p["openfab"]["source_modified_at"] == "2026-06-11T00:08:43Z"
+    assert p["openfab"]["observed_at"] == "2026-12-23T10:00:00Z"
+    assert p["fnord"]["source_modified_at"] is None
+    # read by the card only: in the detail file, not in the index every visitor loads
+    details = json.loads((web / "spaces.detail.json").read_text())["details"]
+    assert details["openfab"]["source_modified_at"] == "2026-06-11T00:08:43Z"
+    assert "source_modified_at" not in by_id(json.loads((web / "spaces.index.json").read_text()))["openfab"]
+
+
+@pytest.mark.parametrize("header, expected", [
+    ("Thu, 11 Jun 2026 02:08:43 +0200", "2026-06-11T00:08:43Z"),
+    ("Thu, 11 Jun 2026 00:08:43 -0000", "2026-06-11T00:08:43Z"),
+    (None, None),
+    ("yesterday", None),
+    ("Thu, 01 Jan 1970 00:00:01 GMT", None),   # a build tool's stamp
+    ("Fri, 01 Jan 2027 00:00:00 GMT", None),   # later than the read
+])
+def test_source_modified_at(header, expected):
+    assert source_modified_at(header, "2026-12-23T10:00:00.123456Z") == expected

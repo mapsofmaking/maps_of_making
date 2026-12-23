@@ -290,7 +290,7 @@
 
   .sp-status-bar { display: flex; align-items: center; justify-content: space-between; padding: 7px 14px; background: var(--status-bg, #f1ebd9); border-bottom: 1px dashed var(--rule); font-size: 11.5px; color: var(--ink-soft, var(--ink)); }
   .sp-status-left { display: flex; align-items: center; gap: 7px; font-weight: 500; }
-  .sp-status-right { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); }
+  .sp-status-right { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); text-align: right; }
   .sp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; box-shadow: 0 0 0 2px rgba(94,160,114,0.18); }
   .sp-dot-stale { background: var(--yellow); box-shadow: 0 0 0 2px rgba(220,180,60,0.2); }
   .sp-dot-error { background: var(--accent); box-shadow: 0 0 0 2px rgba(200,80,60,0.18); }
@@ -331,7 +331,6 @@
   .sp-terminal-wrap { border: 1.5px solid var(--rule); background: #18160f; overflow: hidden; }
   .sp-terminal-head { background: #0e0c08; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a261c; }
   .sp-terminal-head-label { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; letter-spacing: 0.08em; color: var(--paper); text-transform: uppercase; }
-  .sp-terminal-head-meta { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--paper); }
   pre.json.sp-terminal-body, pre.turtle.sp-terminal-body { margin: 0; padding: 10px 12px; background: #18160f; color: #c8c0a8; max-height: 320px; }
   pre.json.sp-terminal-body .k, pre.turtle.sp-terminal-body .k { color: #8fc4e8; }
   pre.json.sp-terminal-body .s, pre.turtle.sp-terminal-body .s { color: #b8d89a; }
@@ -344,7 +343,6 @@
   .sp-refresh-btn { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 14px 11px; margin-top: 10px; background: #fff; border: none; font-family: 'Inter Tight', sans-serif; font-size: 12px; font-weight: 500; color: var(--ink); cursor: pointer; transition: background 0.12s, color 0.12s; }
   .sp-refresh-btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
   .sp-refresh-btn:disabled { opacity: 0.55; cursor: default; }
-  .sp-refresh-meta { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); margin-left: 4px; }
 
   @media (max-width: 767px) { .sp-embed-wrap { display: none; } }
 
