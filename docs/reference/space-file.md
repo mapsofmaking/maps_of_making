@@ -518,6 +518,18 @@ hold, so home can show it as one line to copy:
 | `moved_to_mismatch` | `mom.movedTo` is not exactly `url` | `found`: what it holds |
 | `kind_changed` | a space moving into a network file, or back (the id would change) | |
 
+**A name held by a space the SpaceAPI directory listed** (2026-12-23, Jason).
+That record has a live file but nobody registered it, so the request also goes
+to a person: `name_taken` then carries `review`, `"pending"` or `"refused"`.
+The listing stays as it is meanwhile. Once approved, the record is rewritten
+from the new file in its own graph, exactly as a proven move. The `movedTo`
+proof still works, at once and with no approval, which is why the `error` stays
+`name_taken`. No `review` in the answer: only the proof can move the record (a
+space that registered itself, a network, or a queue that is full). An approval
+is for one address and one listing, and lapses if the listing is registered by
+its own file first. Who approves, and how:
+[operate the VPS](../how-to/operate-the-vps.md#requests-waiting-for-approval).
+
 If the store cannot be asked whether a name is taken, registration answers
 `503 {"error": "triplestore_unavailable"}` and writes nothing.
 
