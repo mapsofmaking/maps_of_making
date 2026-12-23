@@ -226,6 +226,14 @@ changed kind). Registering a network's address again migrates it.
   to join (solid-kit ADR 006 §2), and takes it out when it leaves. The map reads
   it at every tick (`infra/link_handler/account.py`); `space.ttl` says nothing
   about it and needs no line for it.
+  - An account whose WebID is a file outside the pod, that apps can't write
+    (OpenFab: `https://id.openfab.be/profile/card#me`), declares it in the pod's
+    `profile/about.ttl`, its extended profile (solid-kit ADR 002, amendment). The
+    map counts it when that WebID's own document names this pod as its
+    `pim:storage` and links `about.ttl` (`rdfs:seeAlso` or
+    `foaf:isPrimaryTopicOf`). The document must be on https and the public
+    internet, without a redirect. For the pod's own WebID, `profile/card` must
+    link `about.ttl`.
   - The pod's root is the one the server names for the file (`Link`,
     `solid:storageDescription`); the profile counts only when its subject names
     that root as its `pim:storage`.
@@ -233,9 +241,9 @@ changed kind). Registering a network's address again migrates it.
     pod, or `config.ttl#…`, its address before the move (ADR 006 §10).
   - Only networks registered on the map are kept: what else an account belongs to
     is not shown.
-  - A profile that can't be read this time (timeout, server error, broken file)
-    keeps what was known. One that is no longer public (401, 403, 404) declares
-    nothing.
+  - A profile that can't be read this time (timeout, server error, broken file),
+    any of these documents, keeps what was known. One that is no longer public
+    (401, 403, 404) declares nothing.
   - Joining or leaving does not change `mom:updatedAt`: the space's file didn't
     change.
 - **The space's own file**, for a network with no collective to join
