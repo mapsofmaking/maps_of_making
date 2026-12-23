@@ -51,8 +51,11 @@ named them. Their card says "Listed", and offers **Register this space**.
    [Register with Home](#register-with-home).
 
 **If your space was listed from the SpaceAPI directory**, it already has a file
-of its own, so the map asks for proof that the file is yours before your pod
-replaces it. At the last step, Home shows one line to add to the old file:
+of its own, so a person checks each request before your pod replaces it. Send
+it from Home as above, then wait: the old listing stays on the map meanwhile.
+
+You can skip the wait by proving that the old file is yours. Add the line Home
+shows you to that file:
 
 ```json
 "mom": { "movedTo": "https://your-space.pod.example/public/space.ttl" }
