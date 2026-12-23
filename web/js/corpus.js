@@ -10,7 +10,7 @@ export function isCollection(json) {
   return !!json && json.type === 'FeatureCollection' && Array.isArray(json.features);
 }
 
-// Test data (CANARY, the Mother Sands, test-mom-orga) carries `test: true` and stays off the public map.
+// Test data (test-mom-orga, donerkebab-test; not the canaries, which show) carries `test: true` and stays off the public map.
 export function isTestEntry(props) { return !!(props && props.test); }
 
 // A developer flag shows the test entries again: ?dev=1 in the address, or localStorage mom.dev = "1"
