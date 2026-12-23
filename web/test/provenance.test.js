@@ -43,9 +43,9 @@ test('isListedOnly: only when the file says the space did not register itself', 
 });
 
 test('listedByPhrase', () => {
-  assert.equal(listedByPhrase(['VOW']), 'Listed by VOW, not yet registered');
-  assert.equal(listedByPhrase(['FabNet', 'VOW']), 'Listed by FabNet and VOW, not yet registered');
-  assert.equal(listedByPhrase(['A', 'B', 'C']), 'Listed by A, B and C, not yet registered');
+  assert.equal(listedByPhrase(['VOW']), 'Listed from VOW, not yet registered');
+  assert.equal(listedByPhrase(['FabNet', 'VOW']), 'Listed from FabNet and VOW, not yet registered');
+  assert.equal(listedByPhrase(['A', 'B', 'C']), 'Listed from A, B and C, not yet registered');
   assert.equal(listedByPhrase([]), 'Listed, not yet registered');
   assert.equal(listedByPhrase(undefined), 'Listed, not yet registered');
 });
@@ -56,11 +56,11 @@ test('leftDirectoryPhrase', () => {
 });
 
 test('a space SpaceAPI lists is not "not yet registered": it is offered a Solid pod', () => {
-  assert.equal(listedByPhrase(['SpaceAPI'], ['spaceapi']), 'Listed by SpaceAPI');
+  assert.equal(listedByPhrase(['SpaceAPI'], ['spaceapi']), 'Listed from SpaceAPI');
   assert.equal(listedByPhrase([], ['spaceapi']), 'Listed');
   assert.equal(registerInvite(['spaceapi']), 'Register this space with a Solid pod.');
   // every other source keeps today's words
-  assert.equal(listedByPhrase(['Verbund Offener Werkstätten'], ['vow']), 'Listed by Verbund Offener Werkstätten, not yet registered');
+  assert.equal(listedByPhrase(['Verbund Offener Werkstätten'], ['vow']), 'Listed from Verbund Offener Werkstätten, not yet registered');
   assert.equal(registerInvite(['vow']), REGISTER_INVITE);
   assert.equal(registerInvite(undefined), REGISTER_INVITE);
 });
