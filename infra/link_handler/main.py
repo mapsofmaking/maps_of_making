@@ -38,7 +38,7 @@ from spaceapi_extract.turtle import safe_iri
 
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
-from pipeline_helpers import get_config
+from pipeline_helpers import get_config, source_modified_at
 from capabilities import load_vocabulary, write_review
 from materialize import enrich_features
 from network_names import NetworkNames
@@ -956,6 +956,7 @@ def _binding_to_feature(b: dict) -> Optional[dict]:
             "network_memberships": [m for m in b.get("networkMemberships", {}).get("value", "").split("|") if m],
             "open_for_hosting": False,
             # Three freshness tokens (Axis A, B, C)
+            "source_modified_at": None,  # The file's own Last-Modified, from SQLite; None when its server gives none
             "observed_at": None,  # Filled from SQLite by _rematerialize_geojson
             "updated_at": updated_at,  # From Oxigraph mom:updatedAt; may be null for pre-3.8b spaces
             "last_fetch_status": None,  # Filled from SQLite by _rematerialize_geojson
@@ -1054,6 +1055,9 @@ async def _rematerialize_geojson_locked() -> None:
             # mark_unreachable preserves it intentionally so the card can show the
             # last-good snapshot timestamp ("fetched X ago" growing while broken).
             feature["properties"]["observed_at"] = snapshot["observed_at"]
+            # When the file itself last changed, as its server says; for the card, never for freshness.
+            feature["properties"]["source_modified_at"] = source_modified_at(
+                snapshot.get("last_modified"), snapshot["observed_at"])
             feature["properties"]["last_fetch_status"] = snapshot["fetch_status"]
             feature["properties"]["last_fetch_error"] = snapshot.get("fetch_error")
 

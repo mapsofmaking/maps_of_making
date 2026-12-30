@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   FALLBACK_THRESHOLDS, computeAxisA, computeAxisB, computeAxisC, computeMarker,
-  lastActivity, silentFor, timeAgo, ageMinutes,
+  lastActivity, silentFor, ageMinutes,
 } from '../js/freshness.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/freshness-cases.json', import.meta.url), 'utf8'));
@@ -54,16 +54,6 @@ test('ageMinutes', () => {
   assert.equal(ageMinutes('2026-06-01T11:30:00Z', NOW), 30);
   assert.equal(ageMinutes(null, NOW), null);
   assert.equal(ageMinutes('nope', NOW), null);
-});
-
-test('timeAgo', () => {
-  const ago = (ms) => new Date(NOW - ms).toISOString();
-  assert.equal(timeAgo(ago(30 * 1000), NOW), '30s');
-  assert.equal(timeAgo(ago(5 * 60000), NOW), '5m');
-  assert.equal(timeAgo(ago(3 * 3600000), NOW), '3h');
-  assert.equal(timeAgo(ago(12 * 86400000), NOW), '12d');
-  assert.equal(timeAgo(null, NOW), 'never');
-  assert.equal(timeAgo('nope', NOW), 'unknown');
 });
 
 test('silentFor says how long, from the threshold that applies', () => {

@@ -1,8 +1,8 @@
 // A space's card (the detail drawer): its hero, status, facts, members, embed button and its
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
-import { lastActivity, silentFor, timeAgo } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, joinHref, JOIN_LABEL, JOIN_NOTE, leftDirectoryPhrase, ownSpaceLabel } from './labels.js';
+import { silentFor } from './freshness.js';
+import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, joinHref, JOIN_LABEL, JOIN_NOTE, leftDirectoryPhrase, ownSpaceLabel, cardDates } from './labels.js';
 import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
 import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
@@ -234,12 +234,9 @@ export function renderDetail() {
   // ── Our own spaces say so: the canary and the demo ──
   const own = ownSpaceLabel(s.id);
   if (own) {
-    const observedAt = s.observed_at || null;
-    const ageStr = observedAt ? `Snapshot age: ${timeAgo(observedAt)} ago (observed_at: ${observedAt})` : 'No clean snapshot yet';
     body.appendChild(el('div', { class: 'sp-canary-label', style: { padding: '8px 16px', background: 'var(--rule)', borderRadius: '2px', margin: '8px 0', fontSize: '0.82em', color: 'var(--paper)', lineHeight: '1.4' } }, [
       el('strong', {}, [own.title]),
       ' · ' + own.text,
-      s.id === 'mother-sands' ? el('div', { style: { marginTop: '4px', fontFamily: 'monospace' } }, [ageStr]) : null,
     ]));
   }
 
@@ -248,15 +245,13 @@ export function renderDetail() {
     const dotClass = ['aging', 'zombie'].includes(kind) ? 'sp-dot sp-dot-stale'
       : kind === 'broken' ? 'sp-dot sp-dot-error' : 'sp-dot';
     const phrase = statusPhrase(kind, s, state.thresholds);
-    const lastMs = lastActivity(s);
     body.appendChild(el('div', { class: 'sp-status-bar' }, [
       el('div', { class: 'sp-status-left' }, [
         el('div', { class: dotClass }),
         el('span', {}, [phrase]),
       ]),
-      el('div', { class: 'sp-status-right' }, [
-        'updated ' + (lastMs != null ? timeAgo(new Date(lastMs).toISOString()) + ' ago' : 'unknown')
-      ]),
+      // The card's only two dates: when the file changed, when the map last read it.
+      el('div', { class: 'sp-status-right' }, cardDates(s, document.documentElement.lang).map((line) => el('div', {}, [line]))),
     ]));
   }
 
@@ -416,23 +411,20 @@ export function renderDetail() {
       bannerDiv.addEventListener('click', () => setDrawer('addurl'));
       body.appendChild(bannerDiv);
     } else if (kind === 'broken') {
-      const lastOkAgo = s.observed_at ? ` Last successful fetch ${timeAgo(s.observed_at)} ago.` : '';
       const headline = s.last_fetch_error || 'Endpoint unreachable';
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Endpoint issue']),
-        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, [`${headline}.${lastOkAgo}`]),
+        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, [`${headline}.`]),
       ]));
     } else if (kind === 'aging') {
-      const agingAgo = s.observed_at ? ` Last checked ${timeAgo(s.observed_at)} ago.` : '';
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`Going quiet — no changes in a while. Data may be slightly stale.${agingAgo}`]),
+        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['Going quiet — no changes in a while. Data may be slightly stale.']),
       ]));
     } else if (kind === 'zombie') {
-      const zombieAgo = s.observed_at ? ` Last checked ${timeAgo(s.observed_at)} ago.` : '';
       body.appendChild(el('div', { class: 'sp-section' }, [
         el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, [`No changes to this listing in months — information may be outdated.${zombieAgo}`]),
+        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, ['No changes to this listing in months — information may be outdated.']),
       ]));
     } else if (kind === 'dead') {
       body.appendChild(el('div', { class: 'sp-section' }, [
@@ -509,7 +501,7 @@ export function renderDetail() {
             rawEl.textContent = result.truncated ? 'Source data exceeds display limit.' : 'Source unavailable.';
             if (rawEl.parentElement) {
               rawEl.parentElement.querySelector('.sp-refresh-btn')?.remove();
-              rawEl.parentElement.appendChild(_makeRefreshBtn(null));
+              rawEl.parentElement.appendChild(_makeRefreshBtn());
             }
             return;
           }
@@ -517,7 +509,6 @@ export function renderDetail() {
           const termWrap = el('div', { class: 'sp-terminal-wrap' }, [
             el('div', { class: 'sp-terminal-head' }, [
               el('span', { class: 'sp-terminal-head-label' }, [isTurtle ? 'Turtle · Endpoint Response' : 'JSON · Endpoint Response']),
-              el('span', { class: 'sp-terminal-head-meta' }, [s.observed_at ? new Date(s.observed_at).toLocaleString() : '—']),
             ]),
           ]);
           const pre = document.createElement('pre');
@@ -535,7 +526,7 @@ export function renderDetail() {
           rawEl.appendChild(trustLine);
           if (rawEl.parentElement) {
             rawEl.parentElement.querySelector('.sp-refresh-btn')?.remove();
-            rawEl.parentElement.appendChild(_makeRefreshBtn(s.observed_at));
+            rawEl.parentElement.appendChild(_makeRefreshBtn());
           }
         })
         .catch(() => {
@@ -543,18 +534,17 @@ export function renderDetail() {
             rawEl.textContent = 'Source unavailable.';
             if (rawEl.parentElement) {
               rawEl.parentElement.querySelector('.sp-refresh-btn')?.remove();
-              rawEl.parentElement.appendChild(_makeRefreshBtn(null));
+              rawEl.parentElement.appendChild(_makeRefreshBtn());
             }
           }
         });
     };
 
-    const _makeRefreshBtn = (lastFetched) => {
+    const _makeRefreshBtn = () => {
       const btn = document.createElement('button');
       btn.className = 'sp-refresh-btn';
       btn.title = 'Refresh data from endpoint';
-      btn.innerHTML = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12.5 2v3.5h-3.5"/><path d="M12.3 5.3A5.5 5.5 0 1 1 10.1 2.5"/></svg> Refresh from endpoint'
-        + (lastFetched ? `<span class="sp-refresh-meta">fetched ${timeAgo(lastFetched)} ago</span>` : '');
+      btn.innerHTML = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M12.5 2v3.5h-3.5"/><path d="M12.3 5.3A5.5 5.5 0 1 1 10.1 2.5"/></svg> Refresh from endpoint';
       btn.addEventListener('click', () => {
         btn.disabled = true;
         btn.innerHTML = '… Refreshing';

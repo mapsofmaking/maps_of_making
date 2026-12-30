@@ -58,6 +58,7 @@ Fields group by **who produces them**, which is the real structure of the pipeli
 | Token | Ontology term | Store | GeoJSON property | Ref |
 |---|---|---|---|---|
 | minted once per fetch | `mom:observedAt` | **SQLite only** | `observed_at` (re-injected at P4) | `pipeline.py:43`, `main.py:761` |
+| the file's `Last-Modified` header | none | **SQLite only** | `source_modified_at` (card only, null when the server gives none) | `pipeline_helpers.py` |
 | content-change gated | `mom:updatedAt` | Oxigraph | `updated_at` | `pipeline.py:140` |
 | from `state.open` | `mom:openNow` | Oxigraph | `open_now` | `pipeline.py:164` |
 | from `state.lastchange` | `mom:lastOpenChange` | Oxigraph | `last_open_change` | `pipeline_helpers.py` |
