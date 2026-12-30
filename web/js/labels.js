@@ -33,7 +33,7 @@ export function badgeClass(kind) { return BADGE_CLASS[kind] || 'sp-badge-tag'; }
 // NFR-A4: colour must not be the sole differentiator. Short glyphs render in Noto Sans.
 export const KIND_GLYPH = { broken: '×', aging: '!', zombie: '…', dead: '+' };
 
-// "Listed by VOW, not yet registered": who put a space on the map when the space did not register itself.
+// "Listed from VOW, not yet registered": who put a space on the map when the space did not register itself.
 // `names` are display names ("FabNet", "VOW"); with none the sentence still says what is true.
 // `slugs` are the same lists as provenance gives them (listed_by). A space the SpaceAPI directory lists
 // already keeps its details live through its own SpaceAPI file, so "not yet registered" would be wrong:
@@ -45,7 +45,7 @@ export function listedByPhrase(names, slugs) {
   const suffix = listedViaSpaceApi(slugs) ? '' : ', not yet registered';
   if (!list.length) return suffix ? 'Listed' + suffix : 'Listed';
   const who = list.length === 1 ? list[0] : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
-  return `Listed by ${who}${suffix}`;
+  return `Listed from ${who}${suffix}`;
 }
 // The invitation under it.
 export const REGISTER_INVITE = 'Is this your space? Register it to keep its details live on the map.';
@@ -71,6 +71,22 @@ export function leftDirectoryPhrase(iso, locale) {
   const d = new Date(iso);
   if (isNaN(d)) return 'No longer in the SpaceAPI directory.';
   return 'No longer in the SpaceAPI directory since ' + d.toLocaleDateString(locale || undefined, { dateStyle: 'medium' }) + '; it may have closed.';
+}
+
+// The two dates a card shows, and the only ones:
+//   "File modified on …"  when the space's own file last changed, as its server says (source_modified_at);
+//   "Checked on …"        when the map last managed to read it (observed_at).
+// Many servers give no modification date: the first line is then left out. updated_at is no stand-in: it is
+// when the map first read the file or noticed a change, so it would date a years-old file to last month.
+export function cardDates(s, locale) {
+  const lines = [];
+  const add = (label, iso, style) => {
+    const d = new Date(iso || NaN);
+    if (!isNaN(d)) lines.push(`${label} ${d.toLocaleString(locale || undefined, style)}`);
+  };
+  add('File modified on', s && s.source_modified_at, { dateStyle: 'medium' });
+  add('Checked on', s && s.observed_at, { dateStyle: 'medium', timeStyle: 'short' });
+  return lines;
 }
 
 export const COUNTRY_LABELS = {

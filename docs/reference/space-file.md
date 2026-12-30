@@ -227,6 +227,13 @@ none; a failed read keeps the last one, a file no longer public drops it.
 characters: 400 `bad_query`. Any origin may read it, errors included (the
 backoffice's search does).
 
+`GET /api/networks` lists every network the map knows, by name, for home to offer
+a space that says which it belongs to: `{networks: [{slug, iri, name, has_file,
+endpoint_url}]}`. With `has_file`, the network has its own record, at
+`endpoint_url`. Without, `endpoint_url` is null: the map knows it only because
+spaces name it, and another names it too with `mom:memberOf <iri>` in its own
+file. The SpaceAPI directory and test networks are left out. Same origin only.
+
 **Moving a network registered before M1.** A record found by its address (or a
 claimed seed) under the other kind's prefix moves: a network in
 `urn:mak:space/<slug>` is written to `urn:mak:network/<slug>` and the old
