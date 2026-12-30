@@ -66,7 +66,7 @@ _scheduler = AsyncIOScheduler()
 
 # Geocode proxy — module-level geocoder + 1 req/s rate limiter
 # Nominatim policy: max 1 req/s; descriptive user_agent required (see geopy docs)
-_USER_AGENT = "MapsOfMaking-geocode/1.0 (+https://mapsofmaking.org; contact: nicolas.de.barquin@gmail.com)"
+_USER_AGENT = "MapsOfMaking-geocode/1.0 (+https://mapsofmaking.org; contact: dev@mapsofmaking.org)"
 _geolocator = Nominatim(user_agent=_USER_AGENT)
 _geocode = RateLimiter(_geolocator.geocode, min_delay_seconds=1, max_retries=1, swallow_exceptions=False)
 
