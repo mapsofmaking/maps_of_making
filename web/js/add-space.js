@@ -7,6 +7,7 @@ import { refreshSpacesLayer } from './map.js';
 import { closeDrawer } from './drawers.js';
 import { buildFilterChips } from './find.js';
 import { selectSpace } from './detail.js';
+import { registerRefusal } from './register-answer.js';
 
 let _addUrlOriginalHTML = null;
 
@@ -149,11 +150,19 @@ async function _onFetchUrl() {
         }
         throw new Error(`HTTP ${resp.status}`);
       }
-      if (!resp.ok) throw new Error(reg.detail?.error || `HTTP ${resp.status}`);
+      if (!resp.ok) {
+        const refusal = registerRefusal(reg.detail, resp.status);
+        throw Object.assign(new Error(refusal.text), { refusal });
+      }
     } catch (e) {
+      if (e.refusal && e.refusal.waiting) {
+        btn.remove(); // the request is in the list: pressing again would change nothing
+        out.appendChild(el('div', { style: { marginTop: '6px' } }, [e.message]));
+        return;
+      }
       btn.disabled = false;
       btn.textContent = 'Confirm & register your space →';
-      out.appendChild(el('div', { style: { color: 'var(--accent)', marginTop: '6px' } }, [`✗ Registration failed: ${e.message}`]));
+      out.appendChild(el('div', { style: { color: 'var(--accent)', marginTop: '6px' } }, [`✗ ${e.refusal ? e.message : `Registration failed: ${e.message}`}`]));
       return;
     }
 

@@ -526,7 +526,9 @@ from the new file in its own graph, exactly as a proven move. The `movedTo`
 proof still works, at once and with no approval, which is why the `error` stays
 `name_taken`. No `review` in the answer: only the proof can move the record (a
 space that registered itself, a network, or a queue that is full). An approval
-is for one address and one listing, and lapses if the listing is registered by
+is for one address and one listing (`expects`, the id the registration must land
+on, else 409 `not_expected_record` and nothing is written), and lapses if the
+listing is registered by
 its own file first. Who approves, and how:
 [operate the VPS](../how-to/operate-the-vps.md#requests-waiting-for-approval).
 

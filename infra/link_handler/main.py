@@ -426,7 +426,7 @@ async def _approved_claim(refusal: HTTPException, url: str, name: str, kind: str
     if await _source_in_graph(OXIGRAPH_ENDPOINT, graph) != _DIRECTORY_SOURCE:
         raise refusal
     try:
-        status = await asyncio.to_thread(reviews.ask, reviews.CLAIM, f"{said['id']} {url}", {
+        status = await asyncio.to_thread(reviews.ask, reviews.CLAIM, said["id"], url, {
             "name": name, "id": said["id"], "listed from": old, "new address": url,
         })
     except sqlite3.Error as e:
@@ -648,6 +648,8 @@ class UrlRequest(BaseModel):
     space_id: Optional[str] = None
     # #85: the address this file takes over. The old file proves it with "mom": {"movedTo": url}.
     replaces: Optional[str] = None
+    # The id this registration must land on, else nothing is written (reviews.py: a yes is for one record).
+    expects: Optional[str] = None
 
 
 from schema import SpaceAPIGeo, SpaceAPILocation, SpaceAPISchema  # noqa: E402  (placed here to match original class location)
@@ -1531,6 +1533,10 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
     # The canary too (a move, or registering its address again): mother-sands, never the new name's slug.
     if space_uri.startswith((*_KIND_PREFIX.values(), _CANARY_GRAPH + "/")):
         slug = _id_of(space_uri)
+
+    if req.expects and req.expects != _id_of(space_uri):
+        logger.info("[register] %s would be %s, not %s: nothing written", req.url, space_uri, req.expects)
+        raise HTTPException(status_code=409, detail={"error": "not_expected_record", "id": _id_of(space_uri), "name": name})
 
     cls: dict = {}
     reg_observed_at = mint_observed_at()
