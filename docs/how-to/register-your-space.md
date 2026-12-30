@@ -156,9 +156,16 @@ Once your file is online:
 3. Choose **paste your endpoint URL**, paste the address, and press **Fetch &
    validate**. The map reads the file, checks it, and adds your pin.
 
-If your space was already on the map as an unclaimed pin, the same pin becomes
-yours: either its address is the one SpaceAPI already lists, or the name is the
-same and the place is within 25 km.
+If your space was already on the map as an unclaimed pin, the same pin usually
+becomes yours: either its address is the one SpaceAPI already lists, or the name
+is the same and the place is within 25 km.
+
+Some requests wait for a person at Maps of Making to check them. The map says so,
+and there is nothing more to do:
+
+- **Your space was listed from the SpaceAPI directory** and you give another
+  address than the one listed there.
+- **You register a network** that spaces on the map already say they belong to.
 
 ### Validate before you submit
 
