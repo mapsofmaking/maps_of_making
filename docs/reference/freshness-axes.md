@@ -57,7 +57,8 @@ From `updated_at` **age in days**. Answers *how long since the content actually 
 | `confirmed` | fresher than aging |
 
 Default thresholds (`infra/link_handler/config.yaml`): aging 180 d · zombie 365 d · dead 730 d.
-The map calls them "unchanged 6+ months", "unchanged 1+ year" and "unchanged 2+ years". Null `updated_at` → `dead`
+The map calls them "unchanged 6+ months", "unchanged 1+ year" and "unchanged 2+ years". When the last read failed, the age still
+decides the marker, but the words say the details could not be read: the map cannot know that nothing changed. Null `updated_at` → `dead`
 (per AC: do **not** crash, do **not** silently render `confirmed`).
 
 ### Axis C — operational liveness (open/close) · `computeAxisC` (`app.js:581`)

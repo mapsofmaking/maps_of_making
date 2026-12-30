@@ -1,7 +1,7 @@
 // node --test: the status words and place names (web/js/labels.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, STATUS_WORDS, statusLabel, statusPhrase, badgeClass, countryLabel, areaLabel, cardDates } from '../js/labels.js';
+import { KINDS, STATUS_WORDS, statusLabel, statusPhrase, agedNotice, badgeClass, countryLabel, areaLabel, cardDates } from '../js/labels.js';
 import { FALLBACK_THRESHOLDS } from '../js/freshness.js';
 
 test('every state has one label and one phrase', () => {
@@ -62,4 +62,17 @@ test('the unchanged labels name the delays the thresholds set', () => {
   const { aging_days_threshold: a, zombie_days_threshold: z, dead_days_threshold: d } = FALLBACK_THRESHOLDS.operational_state;
   assert.deepEqual([a, z, d], [180, 365, 730]);
   assert.deepEqual(['aging', 'zombie', 'dead'].map(statusLabel), ['unchanged 6+ months', 'unchanged 1+ year', 'unchanged 2+ years']);
+});
+
+test('an old space the map cannot read now is not said to be unchanged', () => {
+  const unread = { last_fetch_status: 'unreachable' };
+  for (const kind of ['aging', 'zombie', 'dead']) {
+    const words = [statusLabel(kind, unread), statusPhrase(kind, unread), agedNotice(kind, unread)];
+    assert.ok(words.every((w) => !/changed/.test(w)), words.join(' | '));
+    assert.match(agedNotice(kind, unread), /could not be read/);
+    assert.match(agedNotice(kind, { last_fetch_status: 'ok' }), /^These details have not changed/);
+  }
+  assert.equal(statusLabel('open', unread), 'open now');
+  assert.equal(agedNotice('confirmed', unread), null);
+  assert.doesNotMatch(agedNotice('dead', { kind: 'network' }), /space/);
 });

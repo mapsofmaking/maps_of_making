@@ -410,7 +410,7 @@ function rowEl(s, i, base) {
   }, [
     el('span', { class: 'pin-swatch ' + kind }),
     el('div', { class: 'r-main' }, [el('div', { class: 'name' }, [s.name || s.id]), el('div', { class: 'meta' }, [meta])]),
-    el('div', { class: 'r-side' }, [el('span', { class: 'status-label ' + kind }, [statusLabel(kind)]), capsBox]),
+    el('div', { class: 'r-side' }, [el('span', { class: 'status-label ' + kind }, [statusLabel(kind, s)]), capsBox]),
     starButton('space', s.id, s.name || s.id),
   ]);
 }

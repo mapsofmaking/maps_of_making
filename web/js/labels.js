@@ -20,11 +20,31 @@ export const STATUS_WORDS = {
   dead:      { label: 'unchanged 2+ years', phrase: 'Details unchanged for over 2 years' },
   broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
 };
-export function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
+// The age comes before "unreachable" in the marker (freshness.js computeMarker). But when the map cannot read the file
+// now, it cannot know that nothing changed: the words say so instead (Nicolas's review, 2026-12-30).
+const AGED = new Set(['aging', 'zombie', 'dead']);
+export function agedUnread(kind, s) { return AGED.has(kind) && !!s && s.last_fetch_status === 'unreachable'; }
+// Without `s`, the name of the state itself (filters, legend); with it, what is true of this space.
+export function statusLabel(kind, s) {
+  if (agedUnread(kind, s)) return STATUS_WORDS.broken.label;
+  return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind;
+}
 // The card's sentence. `dead` says how long, from the threshold that applies to this space.
 export function statusPhrase(kind, s, thresholds) {
+  if (agedUnread(kind, s)) return 'Details could not be read';
   if (kind === 'dead') return `Details unchanged for ${silentFor(s, thresholds)}`;
   return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
+}
+// The notice under an old card, a space's or a network's; null for the other states.
+export function agedNotice(kind, s, thresholds) {
+  if (agedUnread(kind, s)) return "These details could not be read: the map can't reach the file they come from. They may be out of date.";
+  if (kind === 'aging') return 'These details have not changed for over 6 months. Some may be out of date.';
+  if (kind === 'zombie') return 'These details have not changed for over a year. They may be out of date.';
+  if (kind === 'dead') {
+    const gone = s && s.kind === 'network' ? 'The network may have stopped: check its website.' : 'The space may have moved or closed: check its website before you visit.';
+    return `These details have not changed for ${silentFor(s, thresholds)}. ${gone}`;
+  }
+  return null;
 }
 
 // The badge class of each state on a card or an embed popup; the others use the plain tag look.

@@ -27,7 +27,7 @@ export function showEmbedPopup(s, kind, lngLat) {
       isNetwork(sp) ? el('div', { class: 'sp-address' }, [networkAreaLine(sp)])
         : sp.address ? el('div', { class: 'sp-address' }, [sp.address]) : null,
       el('div', { class: 'sp-badges-row' }, [
-        el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind)]),
+        el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind, s)]),
         ...(sp.network_memberships || []).map((n) => networkBadge(n)),
       ]),
     ]),
