@@ -7,6 +7,7 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Optional
 
@@ -32,6 +33,25 @@ def get_config(config_path: Optional[str] = None) -> dict:
         logger.warning("config.yaml not found at %s, using defaults", path)
         _config = {}
     return _config
+
+
+def source_modified_at(last_modified: Optional[str], observed_at: str) -> Optional[str]:
+    """When a space's file last changed, as its server says: the HTTP Last-Modified header, as ISO 8601 UTC.
+
+    None when the server gives none, or one that cannot be a date the file changed: unreadable, later than the
+    read itself, or before 1990 (build tools stamp files 1970 or 1980). Never replaced by mom:updatedAt, which
+    is when the map first read the file or noticed a change, not when somebody edited it.
+    """
+    try:
+        modified = parsedate_to_datetime(last_modified or "")
+        read = datetime.fromisoformat(observed_at)
+    except (TypeError, ValueError):
+        return None
+    if modified.tzinfo is None:  # "-0000": UTC, with no word on the zone
+        modified = modified.replace(tzinfo=timezone.utc)
+    if modified.year < 1990 or modified > read:
+        return None
+    return modified.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 def detect_diff(old_snap: dict, new_snap: dict) -> dict | None:
