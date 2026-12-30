@@ -3,6 +3,27 @@
 What changed for the people who use the map, newest first. Versions follow the badge next to the
 logo (`web/maps-of-making.html`); each release is tagged `vX.Y.Z` on `mom-vps`.
 
+## Live since 0.4.0, without a version number yet
+
+### Added
+- **Ask to join a network from its card** (#140): "Request to join" opens the backoffice on that
+  network, when its description is public and it has an inbox. `GET /api/collectives?q=` finds
+  these networks by name.
+- `GET /api/networks` lists the networks the map knows, for Home (#147).
+
+### Changed
+- A space's card shows two dates instead of up to five (#143): "File modified on", left out when
+  the space's server gives no date, and "Checked on".
+- The card says "Listed from VOW" instead of "Listed by VOW", and the same for SpaceAPI (#141).
+- A mouse click selects the nearest dot within 8 px, and the hand cursor shows where a click
+  selects (#139). It used to have to land on the dot.
+
+### Fixed
+- A membership kept in a pod's extended profile now counts (#140): OpenFab had joined Vulca, and
+  the map did not show it.
+- Mother Sand and Mother Sands, our test spaces, show on the map again, each with a label on its
+  card (#138). They had been hidden since 0.3.0.
+
 ## 0.4.0 — 2026-12-23
 
 ### Added
