@@ -5,7 +5,7 @@ import pytest
 
 import main
 import reviews
-from fakes import NETWORK_TTL, StoreOxigraph
+from fakes import NETWORK_TTL, TTL, StoreOxigraph
 from test_moved_to import _no_background, _snapshots, endpoints, files, put, refused, register  # noqa: F401
 
 MOM = "https://mapsofmaking.org/ns/mom#"
@@ -80,3 +80,45 @@ async def test_a_full_queue_still_refuses(ox, files, monkeypatch):
     detail = await refused(put(files, "/net.ttl", network_file("Fab Lab Network"), "text/turtle"))
     assert detail == {"error": "name_taken", "id": "network_fabnet"}
     assert endpoints(ox) == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name, slug", [
+    ("R\u00e9seau Bruxelles", "reseau-bruxelles"),   # registered at once before: compared by name alone
+    ("FabNet \u00df", "fabnet"),                     # its slug is a known network's, its name is not
+])
+async def test_the_address_decides_not_the_name(ox, files, name, slug):
+    ox.store.update(member("e", "reseau-bruxelles"))
+    assert await refused(put(files, "/net.ttl", network_file(name), "text/turtle")) == {
+        "error": "name_taken", "id": f"network_{slug}", "review": "pending"}
+    assert endpoints(ox) == {}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name, slug", [("FabNet", "fabnet"), ("Fab Lab Network", "fabnet")])
+async def test_a_space_whose_file_becomes_a_network_waits_too(ox, files, name, slug):
+    url = put(files, "/net.ttl", TTL.replace("Atelier du Canal", name), "text/turtle")
+    before = await register(url)
+    files.clear()
+    put(files, "/net.ttl", network_file(name), "text/turtle")
+    assert (await refused(url))["review"] == "pending"
+    assert endpoints(ox) == {before["space_uri"]: url}   # the space stays as it was meanwhile
+    reviews.decide(1, reviews.APPROVED)
+    await register(url)
+    assert endpoints(ox) == {f"urn:mak:network/{slug}": url}
+
+
+@pytest.mark.asyncio
+async def test_a_record_keeps_the_id_it_has(ox, files):
+    """Ids made before accents became plain letters stay: the record is found by its address."""
+    url = put(files, "/space.ttl", TTL.replace("Atelier du Canal", "Caf\u00e9 Lab"), "text/turtle")
+    old = "urn:mak:space/caf-lab"
+    ox.store.update(f'INSERT DATA {{ GRAPH <{old}> {{ <{old}> a <{MOM}Space> ; <https://schema.org/name> "Caf\u00e9 Lab" ; '
+                    f'<{MOM}source> "self-registered" ; <{MOM}endpointUrl> <{url}> . }} }}')
+    assert (await register(url))["id"] == "caf-lab"
+    assert endpoints(ox) == {old: url}
+
+
+def test_slugs():
+    made = {n: main._slug(n) for n in ("R\u00e9seau Bruxelles", "Re\u0301seau Bruxelles", "Reseau  Bruxelles!", "Stra\u00dfe", "K\u00f8benhavn", "OpenFab")}
+    assert list(made.values()) == ["reseau-bruxelles"] * 3 + ["stra-e", "k-benhavn", "openfab"]
