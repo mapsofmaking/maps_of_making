@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 import sys
 import unicodedata
 from contextlib import asynccontextmanager
@@ -39,6 +40,7 @@ from spaceapi_extract.turtle import safe_iri
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config, source_modified_at
+import reviews
 from capabilities import load_vocabulary, write_review
 from materialize import enrich_features
 from network_names import NetworkNames
@@ -404,6 +406,58 @@ def _move_refusal(error: str, url: str, **extra) -> HTTPException:
     return HTTPException(status_code=409, detail={"error": error, "add": {"mom": {"movedTo": url}}, **extra})
 
 
+# A space the SpaceAPI directory listed (scripts/seed_spaceapi.py source_tag): on the map from its own live file,
+# but nobody has registered it.
+_DIRECTORY_SOURCE = "spaceapi-directory"
+
+
+async def _approved_claim(refusal: HTTPException, url: str, name: str, kind: str) -> tuple[str, str]:
+    """A name taken by a space the SpaceAPI directory listed: a person decides (reviews.py, 2026-12-23).
+
+    Returns (the listing's graph, its address) once the request was approved. Otherwise raises the same refusal,
+    with `review` ("pending" or "refused") added: the error stays `name_taken`, so a client that does not know
+    `review` still offers the mom.movedTo proof, which needs nobody's approval. A space that registered itself is
+    never handed over this way: only its owner's old file can move it."""
+    said = refusal.detail if isinstance(refusal.detail, dict) else {}
+    old = said.get("replaces")
+    if said.get("error") != "name_taken" or kind != "space" or not old:
+        raise refusal
+    graph = _KIND_PREFIX["space"] + said["id"]
+    if await _source_in_graph(OXIGRAPH_ENDPOINT, graph) != _DIRECTORY_SOURCE:
+        raise refusal
+    try:
+        status = await asyncio.to_thread(reviews.ask, reviews.CLAIM, said["id"], url, {
+            "name": name, "id": said["id"], "listed from": old, "new address": url,
+        })
+    except sqlite3.Error as e:
+        logger.error("[register] review of %s not kept: %s", url, e)
+        raise refusal
+    if status == reviews.APPROVED:
+        logger.info("[register] approved by hand: %s takes over %s (%s)", url, old, graph)
+        return graph, old
+    if status:
+        said["review"] = status
+        logger.info("[register] %s asks for %s: review %s", url, graph, status)
+    raise refusal
+
+
+async def _source_in_graph(oxigraph_endpoint: str, graph_uri: str) -> Optional[str]:
+    """The mom:source of a record, or None. Fails closed, as _endpoint_in_graph."""
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{oxigraph_endpoint}/query",
+                content=f"SELECT ?s WHERE {{ GRAPH <{graph_uri}> {{ ?x <{MOM}source> ?s }} }} LIMIT 1",
+                headers={"Content-Type": "application/sparql-query", "Accept": "application/sparql-results+json"},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as e:
+        logger.error("[register] source lookup failed for %s: %s", graph_uri, e)
+        raise HTTPException(status_code=503, detail={"error": "triplestore_unavailable"})
+    rows = resp.json().get("results", {}).get("bindings", [])
+    return rows[0]["s"]["value"] if rows else None
+
+
 async def _refuse_if_taken(oxigraph_endpoint: str, graph_uri: str, url: str) -> None:
     """#85: a new record never overwrites one registered from another address (same slug = same
     graph). Seeds (no endpoint) are not owned and are claimed as before. The owner moves its record
@@ -594,6 +648,8 @@ class UrlRequest(BaseModel):
     space_id: Optional[str] = None
     # #85: the address this file takes over. The old file proves it with "mom": {"movedTo": url}.
     replaces: Optional[str] = None
+    # The id this registration must land on, else nothing is written (reviews.py: a yes is for one record).
+    expects: Optional[str] = None
 
 
 from schema import SpaceAPIGeo, SpaceAPILocation, SpaceAPISchema  # noqa: E402  (placed here to match original class location)
@@ -1457,9 +1513,13 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
             # #85: a name (a slug) is no longer enough to replace a record registered from elsewhere; the
             # same name in the same place is refused, in another place it gets its own id (2026-11-21).
             city, country_code = _place_of(source, data)
-            graph_uri = space_uri = await _new_graph(
-                OXIGRAPH_ENDPOINT, kind, slug, name, req.url, lat, lon, city, country_code
-            )
+            try:
+                graph_uri = space_uri = await _new_graph(
+                    OXIGRAPH_ENDPOINT, kind, slug, name, req.url, lat, lon, city, country_code
+                )
+            except HTTPException as refusal:
+                graph_uri, moved_endpoint = await _approved_claim(refusal, req.url, name, kind)
+                space_uri = graph_uri
 
     # The record found sits under the other kind's prefix: a network registered before M1
     # (urn:mak:space/<slug>), or a file that changed kind. It moves to its own prefix, under its
@@ -1477,6 +1537,10 @@ async def register_url(req: UrlRequest, background_tasks: BackgroundTasks):
     # The canary too (a move, or registering its address again): mother-sands, never the new name's slug.
     if space_uri.startswith((*_KIND_PREFIX.values(), _CANARY_GRAPH + "/")):
         slug = _id_of(space_uri)
+
+    if req.expects and req.expects != _id_of(space_uri):
+        logger.info("[register] %s would be %s, not %s: nothing written", req.url, space_uri, req.expects)
+        raise HTTPException(status_code=409, detail={"error": "not_expected_record", "id": _id_of(space_uri), "name": name})
 
     cls: dict = {}
     reg_observed_at = mint_observed_at()
