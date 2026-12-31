@@ -1,5 +1,9 @@
 # Publish your first space
 
+> **Most spaces should start at [home.mapsofmaking.org](https://home.mapsofmaking.org/)**, which
+> writes and hosts the file for you ([how it works](../how-to/register-your-space.md)). Follow this
+> tutorial if you want to host the file yourself.
+
 A step-by-step walkthrough for putting your makerspace on the map for the first time,
 using GitLab as a free, permanent host for your data file. No account beyond GitLab is
 needed, no server, no command line.
@@ -9,8 +13,7 @@ By the end you'll have a public JSON file describing your space, and a pin on
 
 > Prefer GitHub Pages, your own website, or another host? See
 > [register-your-space.md](../how-to/register-your-space.md) for those options and the
-> full field reference. This tutorial is the fastest golden path if you have nothing set
-> up yet.
+> full field reference.
 
 ## 1. Create a GitLab account
 
