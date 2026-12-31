@@ -32,6 +32,14 @@ directory_watch:
   minute: 30
   max_new_per_run: 100
 
+# One email a day that lists the requests waiting for approval, none when nothing waits (review_mail.py, 2026-12-31).
+# The mail account and the addresses are in .env (REVIEW_MAIL_TO, SMTP_HOST…): without them nothing is sent.
+review_mail:
+  enabled: true
+  hour: 8
+  minute: 0
+  timezone: Europe/Brussels
+
 test_entries:
   ids:
     - test-mom-orga

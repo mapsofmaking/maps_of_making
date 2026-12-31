@@ -203,6 +203,13 @@ services:
       - SCRIPTS_DIR=/app/scripts
       - BOT_KEY_SECRET=${BOT_KEY_SECRET:?BOT_KEY_SECRET must be set in .env}
       - BOT_KEYS_DIR=/app/bot-keys
+      # The daily email about requests waiting for approval (review_mail.py). All optional: unset, nothing is sent.
+      - REVIEW_MAIL_TO=${REVIEW_MAIL_TO:-}
+      - REVIEW_MAIL_FROM=${REVIEW_MAIL_FROM:-}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
     depends_on:
       oxigraph:
         condition: service_started
