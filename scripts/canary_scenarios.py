@@ -113,7 +113,7 @@ def scenario_b_aging() -> tuple[dict, dict | None]:
     INJECT  simulatedAge=45 (human label); make cb-aging backdates mom:updatedAt 45d → browser computes aging
     STATE   (healthy, aging, open)
     EXPECT MARKER  aging
-    EXPECT CARD    "Going quiet" pill; "updated 45 days ago"
+    EXPECT CARD    "unchanged 6+ months" pill
     """
     payload = _baseline()
     payload["ext_canary"]["simulatedAge"] = 45

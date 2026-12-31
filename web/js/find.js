@@ -352,7 +352,7 @@ function renderList() {
   } else {
     const here = places.filter(inViewTest());
     // Zoomed out to a continent or the world, "nearest the centre" means nothing (the middle of
-    // Africa): the most active come first (open now, claimed, going quiet…), nearest among equals.
+    // Africa): the most active come first (open now, claimed, unchanged for months…), nearest among equals.
     const wide = !map || map.getZoom() < WIDE_ZOOM;
     ui.rows = wide ? orderLively(here, distance) : orderResults(here, { distance });
     const how = wide ? 'most active first' : 'nearest first';
@@ -410,7 +410,7 @@ function rowEl(s, i, base) {
   }, [
     el('span', { class: 'pin-swatch ' + kind }),
     el('div', { class: 'r-main' }, [el('div', { class: 'name' }, [s.name || s.id]), el('div', { class: 'meta' }, [meta])]),
-    el('div', { class: 'r-side' }, [el('span', { class: 'status-label ' + kind }, [statusLabel(kind)]), capsBox]),
+    el('div', { class: 'r-side' }, [el('span', { class: 'status-label ' + kind }, [statusLabel(kind, s)]), capsBox]),
     starButton('space', s.id, s.name || s.id),
   ]);
 }

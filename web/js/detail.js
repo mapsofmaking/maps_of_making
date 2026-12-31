@@ -1,8 +1,7 @@
 // A space's card (the detail drawer): its hero, status, facts, members, embed button and its
 // source data; plus opening a space or a network's card.
 import { $, el } from './dom.js';
-import { silentFor } from './freshness.js';
-import { statusLabel, statusPhrase, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, joinHref, JOIN_LABEL, JOIN_NOTE, leftDirectoryPhrase, ownSpaceLabel, cardDates } from './labels.js';
+import { statusLabel, statusPhrase, agedNotice, agedUnread, badgeClass, countryLabel, listedByPhrase, registerInvite, registerHref, joinHref, JOIN_LABEL, JOIN_NOTE, leftDirectoryPhrase, ownSpaceLabel, cardDates } from './labels.js';
 import { listedByNames, isListedOnly } from './provenance.js';
 import { state, IS_EMBED, isNetwork, markerOf, membersOf, networkAreaLine, networkName } from './state.js';
 import { fetchData, ingestGeoJSON, detailState, ensureDetail } from './data.js';
@@ -225,7 +224,7 @@ export function renderDetail() {
       ? el('div', { class: 'sp-address' }, [networkAreaLine(s)])
       : el('div', { class: 'sp-address' }, [s.address || (loading ? _loadingDot() : el('em', { class: 'sp-fact-empty' }, ['address not provided']))]),
     el('div', { class: 'sp-badges-row' }, [
-      el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind)]),
+      el('span', { class: `sp-badge ${badgeClass(kind)}` }, [statusLabel(kind, s)]),
       ...(s.network_memberships || []).map((n) => networkBadge(n)),
       s.open_for_hosting ? el('span', { class: 'sp-badge sp-badge-tag' }, ['open for hosting']) : null,
     ]),
@@ -401,7 +400,7 @@ export function renderDetail() {
 
   // ── What your data unlocks / state banners ──
   // A network has none of the space's ladder (pin → card → SpaceAPI): no unclaimed banner, no Level up.
-  // Its endpoint's health (broken, going quiet) is said as a space's is.
+  // Its endpoint's health (broken, unchanged for months) is said as a space's is.
   {
     if (kind === 'seeded' && !net && !listed) {
       const bannerDiv = el('div', { class: 'sp-section', style: { cursor: 'pointer' } }, [
@@ -416,20 +415,11 @@ export function renderDetail() {
         el('div', { class: 'sp-section-label' }, ['Endpoint issue']),
         el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, [`${headline}.`]),
       ]));
-    } else if (kind === 'aging') {
+    } else if (agedNotice(kind, s, state.thresholds)) {
+      const colour = kind === 'zombie' || agedUnread(kind, s) ? 'var(--error, #c0392b)' : 'var(--muted)';
       body.appendChild(el('div', { class: 'sp-section' }, [
-        el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, ['Going quiet — no changes in a while. Data may be slightly stale.']),
-      ]));
-    } else if (kind === 'zombie') {
-      body.appendChild(el('div', { class: 'sp-section' }, [
-        el('div', { class: 'sp-section-label' }, ['Heads up']),
-        el('div', { style: { fontSize: '13px', color: 'var(--error, #c0392b)', marginTop: '4px' } }, ['No changes to this listing in months — information may be outdated.']),
-      ]));
-    } else if (kind === 'dead') {
-      body.appendChild(el('div', { class: 'sp-section' }, [
-        el('div', { class: 'sp-section-label' }, ['Space status']),
-        el('div', { style: { fontSize: '13px', color: 'var(--muted)', marginTop: '4px' } }, [`This listing has had no updates in ${silentFor(s, state.thresholds)}. The space may have moved or closed: check its website before you visit.`]),
+        el('div', { class: 'sp-section-label' }, [kind === 'dead' ? (net ? 'Network status' : 'Space status') : 'Heads up']),
+        el('div', { style: { fontSize: '13px', color: colour, marginTop: '4px' } }, [agedNotice(kind, s, state.thresholds)]),
       ]));
     }
 

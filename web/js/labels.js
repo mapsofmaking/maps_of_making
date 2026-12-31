@@ -7,23 +7,44 @@ export const KINDS = ['seeded', 'confirmed', 'open', 'shut', 'aging', 'zombie', 
 
 // The one table of status words. `label` is the short form (chips, list, badges, legend),
 // `phrase` the sentence on a card's status bar. Each state has one name everywhere.
-// `dead` only means nothing changed for a long time (dead_days_threshold, 2 years by default):
-// the data cannot say a space closed, so the words do not either.
+// `aging`, `zombie` and `dead` only mean that the details have not changed for a long time (6 months, 1 year and 2 years,
+// config.yaml's operational_state): the data cannot say a space closed or went quiet, so the words do not either
+// (Jason, 2026-12-23). The labels name the default delays: change them with the thresholds (labels.test.js checks).
 export const STATUS_WORDS = {
   seeded:    { label: 'unclaimed',   phrase: 'Unclaimed' },
   confirmed: { label: 'claimed',     phrase: 'Claimed' },
   open:      { label: 'open now',    phrase: 'Reports open now' },
   shut:      { label: 'closed now',  phrase: 'Reports closed now' },
-  aging:     { label: 'going quiet', phrase: 'Going quiet' },
-  zombie:    { label: 'quiet',       phrase: 'No updates in months' },
-  dead:      { label: 'silent',      phrase: 'No updates in years' },
+  aging:     { label: 'unchanged 6+ months', phrase: 'Details unchanged for over 6 months' },
+  zombie:    { label: 'unchanged 1+ year', phrase: 'Details unchanged for over a year' },
+  dead:      { label: 'unchanged 2+ years', phrase: 'Details unchanged for over 2 years' },
   broken:    { label: 'unreachable', phrase: 'Endpoint issue' },
 };
-export function statusLabel(kind) { return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind; }
+// The age comes before "unreachable" in the marker (freshness.js computeMarker). But when the map cannot read the file
+// now, it cannot know that nothing changed: the words say so instead (Nicolas's review, 2026-12-30).
+const AGED = new Set(['aging', 'zombie', 'dead']);
+export function agedUnread(kind, s) { return AGED.has(kind) && !!s && s.last_fetch_status === 'unreachable'; }
+// Without `s`, the name of the state itself (filters, legend); with it, what is true of this space.
+export function statusLabel(kind, s) {
+  if (agedUnread(kind, s)) return STATUS_WORDS.broken.label;
+  return (STATUS_WORDS[kind] && STATUS_WORDS[kind].label) || kind;
+}
 // The card's sentence. `dead` says how long, from the threshold that applies to this space.
 export function statusPhrase(kind, s, thresholds) {
-  if (kind === 'dead') return `No updates in ${silentFor(s, thresholds)}`;
+  if (agedUnread(kind, s)) return 'Details could not be read';
+  if (kind === 'dead') return `Details unchanged for ${silentFor(s, thresholds)}`;
   return (STATUS_WORDS[kind] && STATUS_WORDS[kind].phrase) || kind;
+}
+// The notice under an old card, a space's or a network's; null for the other states.
+export function agedNotice(kind, s, thresholds) {
+  if (agedUnread(kind, s)) return "These details could not be read: the map can't reach the file they come from. They may be out of date.";
+  if (kind === 'aging') return 'These details have not changed for over 6 months. Some may be out of date.';
+  if (kind === 'zombie') return 'These details have not changed for over a year. They may be out of date.';
+  if (kind === 'dead') {
+    const gone = s && s.kind === 'network' ? 'The network may have stopped: check its website.' : 'The space may have moved or closed: check its website before you visit.';
+    return `These details have not changed for ${silentFor(s, thresholds)}. ${gone}`;
+  }
+  return null;
 }
 
 // The badge class of each state on a card or an embed popup; the others use the plain tag look.

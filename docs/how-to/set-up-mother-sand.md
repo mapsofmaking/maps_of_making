@@ -9,7 +9,7 @@ covers driving it scenario by scenario.
 ```bash
 make startdev          # local stack up
 make c-reset           # restore baseline → seeded, pushed to the public canary URL
-make cb-aging          # author + push the "going quiet" scenario, backdate the marker
+make cb-aging          # author + push the "unchanged 6+ months" scenario, backdate the marker
 # reload the map and read the card to verify
 ```
 
