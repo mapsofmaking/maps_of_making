@@ -81,8 +81,9 @@ To rebuild from zero:
 ## Requests waiting for approval
 
 A pod that asks for the name of a space listed from the SpaceAPI directory waits for a person's yes
-([why](../reference/space-file.md#moving-to-a-new-address-and-who-may-register-a-name-85)). An email lists what
-waits every morning at 8:00 (Brussels), and none is sent when nothing waits. The list is also on the server:
+([why](../reference/space-file.md#moving-to-a-new-address-and-who-may-register-a-name-85)). So does a file that asks to
+be a network which spaces already name (Fab Lab Network). An email lists what waits every morning at 8:00 (Brussels), and
+none is sent when nothing waits. The list is also on the server:
 
 ```bash
 ssh mom docker exec maps-link-handler python3 /app/reviews.py list          # --all: the decided ones too
@@ -102,9 +103,10 @@ Until then nothing is sent, and the log says so on a day something waits. The ti
 
 Before approving, check that both files are the same space's: write to the contact address in the **old** file
 (`listed from`), not the one in the new file, which whoever asked wrote. Approving puts the space on the map at once and
-keeps its id and links. If the map can't read the new file, or the file has another name by then,
-nothing is written and the request stays as it was. A refused request can still be
-approved later.
+keeps its id and links. A `network` request has no old file: write to an address you already have for that network, or
+one on its website. Approving gives it every space that names it (`spaces that name it`). If the map can't read the new
+file, or the file has another name by then, nothing is written and the request stays as it was. A refused request can
+still be approved later.
 
 ## Quick checks
 

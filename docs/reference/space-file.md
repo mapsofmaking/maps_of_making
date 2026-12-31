@@ -539,6 +539,22 @@ listing is registered by
 its own file first. Who approves, and how:
 [operate the VPS](../how-to/operate-the-vps.md#requests-waiting-for-approval).
 
+**A network that spaces already name** (2026-12-23). The map can know a network
+only by its members' word: `urn:mak:network/fabnet` has 2,300 spaces and no
+record. A network file with that name also waits for a person, since a yes hands
+over the whole membership. The answer is `name_taken` with the network's `id`
+and `review`, and **no `replaces` or `add`**: there is no old file to prove it
+with. Once approved, the network registers under the IRI its members use, even
+when its name makes another slug. Names are compared without case, accents,
+spaces or punctuation, against the slug and `networks.yaml`. The check is on the address the
+registration ends up with, just before writing, so a space's file that becomes a
+network's waits too. A network no space names registers at once, as before.
+
+**Accents in an id** (2026-12-30). A name's accents become plain letters:
+"Réseau Bruxelles" makes `reseau-bruxelles`. Home makes the same slug for a
+network it adds. Letters with no plain form (ß, ø) become a dash. A record
+registered before keeps its id.
+
 If the store cannot be asked whether a name is taken, registration answers
 `503 {"error": "triplestore_unavailable"}` and writes nothing.
 
