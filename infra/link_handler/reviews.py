@@ -3,6 +3,9 @@
     ssh mom docker exec maps-link-handler python3 /app/reviews.py list [--all]
     ssh mom docker exec maps-link-handler python3 /app/reviews.py approve <number>
     ssh mom docker exec maps-link-handler python3 /app/reviews.py refuse <number>
+    ssh mom docker exec maps-link-handler python3 /app/reviews.py mail [--test]
+
+The list is also mailed once a day while something waits (review_mail.py).
 
 First kind, `claim` (Jason, 2026-12-23): a pod's file asks for the name of a space the SpaceAPI directory listed.
 The space has a live file of its own, so a same name is no proof (#85); rather than only asking for `mom.movedTo` in
@@ -119,7 +122,7 @@ def _printable(text: Any) -> str:
     return "".join(c if c.isprintable() else " " for c in str(text))[:300]
 
 
-def _show(e: dict) -> str:
+def show(e: dict) -> str:
     lines = [f"#{e['number']}  {e['kind']}  {e['status']}  asked {e['asked_at'][:16].replace('T', ' ')} UTC"]
     lines += [f"    {k}: {_printable(v)}" for k, v in e["details"].items()]
     return "\n".join(lines)
@@ -147,11 +150,21 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub.add_parser("list").add_argument("--all", action="store_true", help="the decided ones too")
     for name in ("approve", "refuse"):
         sub.add_parser(name).add_argument("number", type=int)
+    sub.add_parser("mail", help="send the day's email now").add_argument("--test", action="store_true", help="even if nothing waits")
     args = parser.parse_args(argv)
+
+    if args.command == "mail":
+        import review_mail
+        try:
+            print(review_mail.send(test=args.test))
+        except (OSError, ValueError) as e:  # smtplib's errors are OSErrors; ValueError: SMTP_PORT, an address
+            print(f"Not sent. {type(e).__name__}: {_printable(e)}")
+            return 1
+        return 0
 
     if args.command == "list":
         found = entries(include_decided=args.all)
-        print("\n".join(_show(e) for e in found) or "Nothing is waiting.")
+        print("\n".join(show(e) for e in found) or "Nothing is waiting.")
         return 0
     entry = get(args.number)
     if entry is None:

@@ -13,3 +13,4 @@ zstandard>=0.22
 pytest-asyncio
 pytest-httpserver
 rdflib>=7.0
+tzdata  # review_mail is sent at a Brussels hour; a missing zone would stop the whole scheduler

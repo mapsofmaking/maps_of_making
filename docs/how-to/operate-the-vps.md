@@ -81,14 +81,24 @@ To rebuild from zero:
 ## Requests waiting for approval
 
 A pod that asks for the name of a space listed from the SpaceAPI directory waits for a person's yes
-([why](../reference/space-file.md#moving-to-a-new-address-and-who-may-register-a-name-85)). Nothing announces a new
-request: look at the list.
+([why](../reference/space-file.md#moving-to-a-new-address-and-who-may-register-a-name-85)). An email lists what
+waits every morning at 8:00 (Brussels), and none is sent when nothing waits. The list is also on the server:
 
 ```bash
 ssh mom docker exec maps-link-handler python3 /app/reviews.py list          # --all: the decided ones too
 ssh mom docker exec maps-link-handler python3 /app/reviews.py approve 3
 ssh mom docker exec maps-link-handler python3 /app/reviews.py refuse 3
 ```
+
+**Setting up the email.** In `infra/.env` on the server, set `REVIEW_MAIL_TO` (several addresses with commas between),
+`REVIEW_MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER` and `SMTP_PASSWORD`, for a mail account allowed to
+send from that address. Start the container again with `docker compose up -d mak-link-handler`, then send a test:
+
+```bash
+ssh mom docker exec maps-link-handler python3 /app/reviews.py mail --test
+```
+
+Until then nothing is sent, and the log says so on a day something waits. The time is in `config.yaml` (`review_mail`).
 
 Before approving, check that both files are the same space's: write to the contact address in the **old** file
 (`listed from`), not the one in the new file, which whoever asked wrote. Approving puts the space on the map at once and

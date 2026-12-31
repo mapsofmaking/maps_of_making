@@ -40,6 +40,7 @@ from spaceapi_extract.turtle import safe_iri
 from memberships import asked_to_join, sync_memberships
 from pipeline import run_space_pipeline
 from pipeline_helpers import get_config, source_modified_at
+import review_mail
 import reviews
 from capabilities import load_vocabulary, write_review
 from materialize import enrich_features
@@ -98,6 +99,13 @@ async def _directory_watch_job():
         await run_directory_watch()
     except Exception as e:
         logger.exception("[directory-watch] failed: %s", e)
+
+
+async def _review_mail_job():
+    try:
+        logger.info("[review-mail] %s", await asyncio.to_thread(review_mail.send))
+    except Exception as e:  # the list is whole again in tomorrow's mail
+        logger.error("[review-mail] not sent: %s: %s", type(e).__name__, e)
 
 
 async def _query_all_claimed_spaces(oxigraph_endpoint: str) -> list[dict]:
@@ -520,6 +528,17 @@ async def lifespan(app: FastAPI):
                 _directory_watch_job,
                 CronTrigger(hour=int(watch.get("hour_utc", 4)), minute=int(watch.get("minute", 30)), timezone="UTC"),
                 id="directory-watch",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+        mail = cfg.get("review_mail") or {}
+        if mail.get("enabled", False):
+            _scheduler.add_job(
+                _review_mail_job,
+                CronTrigger(hour=int(mail.get("hour", 8)), minute=int(mail.get("minute", 0)),
+                            timezone=mail.get("timezone", "Europe/Brussels")),
+                id="review-mail",
                 replace_existing=True,
                 max_instances=1,
                 coalesce=True,
